@@ -25,7 +25,7 @@ try {
     }
 
     Write-Host ">>> 步骤 3/4: 打包生成 Release 压缩包 (.zip)..." -ForegroundColor Cyan
-    $zipPath = "dist\Sift-DiskAegis-v1.5.0-windows-x64.zip"
+    $zipPath = "dist\Sift-DiskAegis-v1.5.0-windows-x64-portable.zip"
     if (Test-Path $zipPath) {
         Remove-Item $zipPath -Force
     }
