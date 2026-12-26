@@ -1,14 +1,15 @@
 {
-  "name": "disk-aegis",
-  "version": "1.0.0",
-  "description": "DiskAegis (神盾智盘) - 全行业适用的 AI 智能磁盘空间与运行内存双优化桌面中枢",
+  "name": "sift-disk-aegis",
+  "version": "1.5.0",
+  "description": "Sift (formerly DiskAegis) - 本地真实数据驱动的 AI 磁盘与内存治理桌面应用（含 DeepSeek 风格流式思考对话与只读 MCP Server）",
   "main": "main.js",
   "scripts": {
     "start": "node server.js",
     "app": "node server.js --open",
+    "mcp": "node mcp_server.js",
     "electron": "electron .",
     "dev": "electron .",
-    "pack": "npx electron-packager . \"DiskAegis\" --platform=win32 --arch=x64 --out=dist --overwrite",
+    "pack": "npx electron-packager . \"Sift\" --platform=win32 --arch=x64 --icon=public/images/sift.ico --out=dist --overwrite",
     "pack:release": "pwsh -File build_release.ps1",
     "pack:setup": ".\\node_modules\\innosetup-compiler\\bin\\ISCC.exe installer.iss"
   },

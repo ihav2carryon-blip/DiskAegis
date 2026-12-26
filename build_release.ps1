@@ -1,4 +1,4 @@
-# DiskAegis Windows Release 构建脚本
+﻿# DiskAegis Windows Release 构建脚本
 Write-Host ">>> 步骤 1/4: 准备构建环境与安全隔离..." -ForegroundColor Cyan
 
 # 备份用户私密配置
@@ -18,19 +18,19 @@ try {
     }
 
     Write-Host ">>> 步骤 2/4: 执行 Electron 构建打包 (x64)..." -ForegroundColor Cyan
-    npx electron-packager . DiskAegis --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --ignore="^/(\.git|dist|scratch|\.vscode|config\.json\.user_bak|build_release\.ps1)"
+    npx electron-packager . Sift --platform=win32 --arch=x64 --icon=public/images/sift.ico --out=dist --overwrite --prune=true --ignore="^/(\.git|dist|data|\.sift-quarantine|scratch|\.vscode|diskaegis-v2|temp_scan\.json|config\.json\.user_bak|build_release\.ps1)"
 
-    if (-not (Test-Path "dist\DiskAegis-win32-x64\DiskAegis.exe")) {
-        throw "构建失败: 未检测到 dist\DiskAegis-win32-x64\DiskAegis.exe"
+    if (-not (Test-Path "dist\Sift-win32-x64\Sift.exe")) {
+        throw "构建失败: 未检测到 dist\Sift-win32-x64\Sift.exe"
     }
 
     Write-Host ">>> 步骤 3/4: 打包生成 Release 压缩包 (.zip)..." -ForegroundColor Cyan
-    $zipPath = "dist\DiskAegis-v1.0.0-windows-x64.zip"
+    $zipPath = "dist\Sift-DiskAegis-v1.5.0-windows-x64.zip"
     if (Test-Path $zipPath) {
         Remove-Item $zipPath -Force
     }
 
-    Compress-Archive -Path "dist\DiskAegis-win32-x64\*" -DestinationPath $zipPath -CompressionLevel Optimal
+    Compress-Archive -Path "dist\Sift-win32-x64\*" -DestinationPath $zipPath -CompressionLevel Optimal
 
     $zipFile = Get-Item $zipPath
     $sizeMB = [math]::Round($zipFile.Length / 1MB, 2)

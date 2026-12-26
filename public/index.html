@@ -3,494 +3,813 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DiskAegis (神盾智盘) | AI 智能磁盘空间与运行内存双优化中枢</title>
-    <!-- 引入现代化科技字体 -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <title>Sift · Storage &amp; Memory</title>
+    <link rel="icon" type="image/png" href="images/sift-icon.png">
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('diskaegis-theme');
+                var theme = (saved === 'light' || saved === 'dark')
+                    ? saved
+                    : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+                document.documentElement.setAttribute('data-theme', theme);
+            } catch (e) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
     <link rel="stylesheet" href="css/style.css">
 </head>
-<body class="dark-theme">
-    <!-- 背景流光极光光晕 -->
-    <div class="glow-bg glow-purple"></div>
-    <div class="glow-bg glow-blue"></div>
-    <div class="glow-bg glow-cyan"></div>
+<body>
+    <div class="app-shell">
+        <!-- 左侧半透明原生侧边栏 -->
+        <aside class="sidebar" id="sidebar" aria-label="主导航">
+            <div class="sidebar-header">
+                <a class="brand" href="#overview" id="brand-link">
+                    <span class="brand-badge">
+                        <img src="images/sift-logo.jpg" alt="Sift" class="brand-logo-img">
+                    </span>
+                    <span class="brand-copy">
+                        <span class="brand-name">Sift</span>
+                        <span class="brand-sub">Storage &amp; Memory</span>
+                    </span>
+                </a>
 
-    <div class="app-container">
-        <!-- 顶部导航栏 -->
-        <header class="app-header glass-panel">
-            <div class="logo-area">
-                <div class="logo-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10" stroke="url(#logo-grad)"/>
-                        <path d="M12 6v6l4 2" stroke="url(#logo-grad)" stroke-linecap="round"/>
-                        <defs>
-                            <linearGradient id="logo-grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-                                <stop stop-color="#38bdf8"/>
-                                <stop offset="1" stop-color="#a855f7"/>
-                            </linearGradient>
-                        </defs>
+                <button type="button" class="mobile-refresh-btn" id="btn-refresh-mobile" title="刷新系统状态" aria-label="刷新系统状态">
+                    <svg class="icon-refresh" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                        <path d="M21 3v6h-6"/>
                     </svg>
-                </div>
-                <div class="logo-text">
-                    <h1>DiskAegis <span>(神盾智盘)</span></h1>
-                    <span class="logo-sub">AI 智能磁盘空间与运行内存双优化中枢</span>
-                </div>
-            </div>
-
-            <div class="header-status">
-                <div class="status-pill" id="ai-status-pill">
-                    <span class="status-dot"></span>
-                    <span id="ai-status-text">AI 引擎就绪 (DeepSeek)</span>
-                </div>
-                <button class="btn btn-secondary btn-icon" id="btn-refresh-vitals" title="刷新系统状态">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
-                    </svg>
-                    刷新
                 </button>
             </div>
-        </header>
 
-        <!-- 第一部分：系统存储与运行内存实时看板 -->
-        <section class="vitals-section">
-            <!-- C 盘状态卡片 -->
-            <div class="vital-card glass-panel" id="card-c-drive">
-                <div class="card-header">
-                    <div class="drive-title">
-                        <span class="drive-badge">C:</span>
-                        <h3>系统主盘 (Windows)</h3>
+            <nav class="side-nav" aria-label="工作区模块">
+                <button type="button" class="side-nav-item active" data-view="overview" id="nav-overview">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="M12 3v9l6.36 6.36"/>
+                        <path d="M12 12H3"/>
+                    </svg>
+                    <span>总览</span>
+                </button>
+
+                <button type="button" class="side-nav-item" data-view="workspace" id="nav-workspace">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 6h18"/>
+                        <path d="M8 6V4h8v2"/>
+                        <path d="M19 6l-1 14H6L5 6"/>
+                        <path d="M10 11v5M14 11v5"/>
+                    </svg>
+                    <span>清理清单</span>
+                    <span class="nav-count hidden" id="nav-clean-count">0</span>
+                </button>
+
+                <button type="button" class="side-nav-item" data-view="copilot" id="nav-copilot">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                        <path d="M8 10h8M8 13h5"/>
+                    </svg>
+                    <span>AI 清理</span>
+                </button>
+
+                <button type="button" class="side-nav-item" data-view="memory" id="nav-memory">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="4" y="6" width="16" height="12" rx="2"/>
+                        <path d="M8 10h2v4H8zM14 10h2v4h-2z"/>
+                        <path d="M8 18v2M12 18v2M16 18v2M8 4v2M12 4v2M16 4v2"/>
+                    </svg>
+                    <span>内存</span>
+                </button>
+
+                <button type="button" class="side-nav-item" data-view="settings" id="nav-settings">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                    </svg>
+                    <span>模型与MCP配置</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button type="button" class="ai-status-row" id="btn-ai-indicator" title="前往模型与MCP配置">
+                    <span class="ai-dot" id="ai-status-dot"></span>
+                    <span class="ai-status-text" id="ai-status-text">就绪</span>
+                </button>
+
+                <div class="sidebar-controls">
+                    <div class="segmented-control theme-switch" id="theme-segmented" role="radiogroup" aria-label="外观模式">
+                        <span class="seg-thumb" aria-hidden="true"></span>
+                        <button type="button" class="seg-item theme-option" data-theme-value="light" id="btn-theme-light" role="radio" aria-checked="false" title="浅色">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="4"/>
+                                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+                            </svg>
+                            <span>浅色</span>
+                        </button>
+                        <button type="button" class="seg-item theme-option" data-theme-value="dark" id="btn-theme-dark" role="radio" aria-checked="true" title="深色">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                            </svg>
+                            <span>深色</span>
+                        </button>
                     </div>
-                    <span class="vital-badge" id="c-badge">检测中...</span>
-                </div>
-                <div class="vital-body">
-                    <div class="circle-progress-wrapper">
-                        <svg class="progress-ring" width="100" height="100">
-                            <circle class="ring-bg" stroke="rgba(255,255,255,0.08)" stroke-width="8" fill="transparent" r="42" cx="50" cy="50"/>
-                            <circle class="ring-bar ring-c" id="ring-c" stroke="url(#c-grad)" stroke-width="8" stroke-dasharray="263.89" stroke-dashoffset="263.89" stroke-linecap="round" fill="transparent" r="42" cx="50" cy="50"/>
-                            <defs>
-                                <linearGradient id="c-grad" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stop-color="#38bdf8"/>
-                                    <stop offset="100%" stop-color="#6366f1"/>
-                                </linearGradient>
-                            </defs>
+
+                    <button type="button" class="icon-btn" id="btn-refresh-vitals" title="刷新状态" aria-label="刷新状态">
+                        <svg class="icon-refresh" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                            <path d="M21 3v6h-6"/>
                         </svg>
-                        <div class="ring-center-text">
-                            <span class="ring-percent" id="c-percent">0%</span>
-                            <span class="ring-label">已使用</span>
-                        </div>
-                    </div>
-                    <div class="vital-meta">
-                        <div class="meta-row">
-                            <span class="meta-label">可用空间</span>
-                            <span class="meta-val highlight-free" id="c-free">-- GB</span>
-                        </div>
-                        <div class="meta-row">
-                            <span class="meta-label">已用空间</span>
-                            <span class="meta-val" id="c-used">-- GB</span>
-                        </div>
-                        <div class="meta-row">
-                            <span class="meta-label">总容量</span>
-                            <span class="meta-val" id="c-total">-- GB</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- D 盘状态卡片 -->
-            <div class="vital-card glass-panel" id="card-d-drive">
-                <div class="card-header">
-                    <div class="drive-title">
-                        <span class="drive-badge badge-d">D:</span>
-                        <h3>数据与工作区盘</h3>
-                    </div>
-                    <span class="vital-badge" id="d-badge">检测中...</span>
-                </div>
-                <div class="vital-body">
-                    <div class="circle-progress-wrapper">
-                        <svg class="progress-ring" width="100" height="100">
-                            <circle class="ring-bg" stroke="rgba(255,255,255,0.08)" stroke-width="8" fill="transparent" r="42" cx="50" cy="50"/>
-                            <circle class="ring-bar ring-d" id="ring-d" stroke="url(#d-grad)" stroke-width="8" stroke-dasharray="263.89" stroke-dashoffset="263.89" stroke-linecap="round" fill="transparent" r="42" cx="50" cy="50"/>
-                            <defs>
-                                <linearGradient id="d-grad" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stop-color="#10b981"/>
-                                    <stop offset="100%" stop-color="#06b6d4"/>
-                                </linearGradient>
-                            </defs>
-                        </svg>
-                        <div class="ring-center-text">
-                            <span class="ring-percent" id="d-percent">0%</span>
-                            <span class="ring-label">已使用</span>
-                        </div>
-                    </div>
-                    <div class="vital-meta">
-                        <div class="meta-row">
-                            <span class="meta-label">可用空间</span>
-                            <span class="meta-val highlight-free" id="d-free">-- GB</span>
-                        </div>
-                        <div class="meta-row">
-                            <span class="meta-label">已用空间</span>
-                            <span class="meta-val" id="d-used">-- GB</span>
-                        </div>
-                        <div class="meta-row">
-                            <span class="meta-label">总容量</span>
-                            <span class="meta-val" id="d-total">-- GB</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 运行内存 (RAM) 状态卡片 -->
-            <div class="vital-card glass-panel highlight-ram" id="card-ram">
-                <div class="card-header">
-                    <div class="drive-title">
-                        <span class="drive-badge badge-ram">RAM</span>
-                        <h3>系统运行物理内存</h3>
-                    </div>
-                    <button class="btn btn-ram-boost" id="btn-ram-optimize" title="立即收缩工作集释放闲置内存">
-                        <span class="boost-icon">⚡</span>
-                        一键内存极速优化
                     </button>
                 </div>
-                <div class="vital-body">
-                    <div class="circle-progress-wrapper">
-                        <svg class="progress-ring" width="100" height="100">
-                            <circle class="ring-bg" stroke="rgba(255,255,255,0.08)" stroke-width="8" fill="transparent" r="42" cx="50" cy="50"/>
-                            <circle class="ring-bar ring-ram" id="ring-ram" stroke="url(#ram-grad)" stroke-width="8" stroke-dasharray="263.89" stroke-dashoffset="263.89" stroke-linecap="round" fill="transparent" r="42" cx="50" cy="50"/>
-                            <defs>
-                                <linearGradient id="ram-grad" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stop-color="#ec4899"/>
-                                    <stop offset="100%" stop-color="#a855f7"/>
-                                </linearGradient>
-                            </defs>
-                        </svg>
-                        <div class="ring-center-text">
-                            <span class="ring-percent" id="ram-percent">0%</span>
-                            <span class="ring-label">内存负荷</span>
-                        </div>
-                    </div>
-                    <div class="vital-meta">
-                        <div class="meta-row">
-                            <span class="meta-label">空闲内存</span>
-                            <span class="meta-val highlight-free" id="ram-free">-- GB</span>
-                        </div>
-                        <div class="meta-row">
-                            <span class="meta-label">已用内存</span>
-                            <span class="meta-val" id="ram-used">-- GB</span>
-                        </div>
-                        <div class="meta-row">
-                            <span class="meta-label">物理总量</span>
-                            <span class="meta-val" id="ram-total">-- GB</span>
-                        </div>
-                    </div>
-                </div>
-                <!-- 内存吃紧进程迷你抽屉 -->
-                <div class="ram-process-bar" id="ram-proc-toggle">
-                    <span>🔥 查看当前 TOP 吃内存应用</span>
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M6 9l6 6 6-6"/>
-                    </svg>
-                </div>
-                <div class="ram-process-drawer hidden" id="ram-proc-drawer">
-                    <div class="proc-list" id="proc-list-container">
-                        <!-- 动态渲染前几个进程 -->
-                    </div>
-                </div>
             </div>
-        </section>
+        </aside>
 
-        <!-- 第二部分：AI 大模型供应商与用户偏好配置 -->
-        <section class="config-section glass-panel">
-            <div class="section-title-bar">
-                <div class="title-with-icon">
-                    <span class="section-badge">01</span>
-                    <h2>AI 大模型配置与【职业 & 规则提示词】设定</h2>
-                </div>
-                <button class="btn btn-secondary btn-sm" id="btn-test-ai">
-                    <span id="test-ai-icon">🔌</span>
-                    测试 AI 连通性
-                </button>
-            </div>
-
-            <div class="config-grid">
-                <!-- 协议规范选择 -->
-                <div class="form-group">
-                    <label for="select-protocol">
-                        调用协议规范
-                        <span class="label-badge badge-primary">用户自由选择</span>
-                    </label>
-                    <div class="custom-select-wrapper">
-                        <select id="select-protocol" class="form-input">
-                            <option value="openai">OpenAI 兼容协议 (DeepSeek / OpenAI / Kimi / GLM 等)</option>
-                            <option value="anthropic">Anthropic Messages 协议 (DeepSeek Anthropic端点 / Claude)</option>
-                        </select>
+        <!-- 右侧流体主画布 -->
+        <main class="main-canvas" id="main-canvas">
+            <!-- 视图 1：总览 -->
+            <section class="view-panel active" id="view-overview" aria-label="总览">
+                <header class="floating-toolbar">
+                    <div class="toolbar-title">
+                        <h1 class="display-title">总览</h1>
+                        <p class="toolbar-sub" id="ov-scan-note">实时监测 C 盘、D 盘与物理内存空间</p>
                     </div>
-                </div>
-
-                <!-- API Key -->
-                <div class="form-group">
-                    <label for="input-api-key">
-                        <span>API 密钥 (API Key)</span>
-                        <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener" class="link-key-apply" title="前往 DeepSeek 官方开放平台申请 API Key">🔗 申请 API Key</a>
-                    </label>
-                    <div class="input-with-action">
-                        <input type="password" id="input-api-key" class="form-input" placeholder="输入您的 API Key (如 sk-...)">
-                        <button type="button" class="input-eye-btn" id="btn-toggle-key-view" title="显示/隐藏">👁️</button>
-                    </div>
-                </div>
-
-                <!-- 模型选择 (支持下拉与手填) -->
-                <div class="form-group">
-                    <label for="input-model">
-                        <span>模型名称 (Model)</span>
-                        <span class="label-tip">支持选择或自由手填</span>
-                    </label>
-                    <div class="input-with-action">
-                        <input type="text" id="input-model" list="model-options" class="form-input" value="deepseek-v4-flash" placeholder="点击选择或手动输入模型名">
-                        <datalist id="model-options">
-                            <option value="deepseek-v4-flash">DeepSeek V4 Flash (超快速)</option>
-                            <option value="deepseek-v4-pro">DeepSeek V4 Pro (高精度)</option>
-                            <option value="deepseek-v4-flash-vision-exp">DeepSeek V4 Flash Vision Exp</option>
-                            <option value="deepseek-chat">DeepSeek V3 Chat (通用默认)</option>
-                            <option value="deepseek-reasoner">DeepSeek R1 Reasoner (深度思考)</option>
-                            <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet</option>
-                            <option value="gpt-4o">OpenAI GPT-4o</option>
-                            <option value="gpt-4o-mini">OpenAI GPT-4o-mini</option>
-                        </datalist>
-                    </div>
-                    <!-- 快捷模型选择微型标签 -->
-                    <div class="model-quick-pills">
-                        <button type="button" class="pill-mini-model active" data-model="deepseek-v4-flash">v4-flash</button>
-                        <button type="button" class="pill-mini-model" data-model="deepseek-v4-pro">v4-pro</button>
-                        <button type="button" class="pill-mini-model" data-model="deepseek-v4-flash-vision-exp">v4-vision</button>
-                        <button type="button" class="pill-mini-model" data-model="deepseek-chat">chat</button>
-                        <button type="button" class="pill-mini-model" data-model="deepseek-reasoner">r1</button>
-                    </div>
-                </div>
-
-                <!-- 预设快捷供应商 -->
-                <div class="form-group">
-                    <label for="select-provider">快捷填充供应商模板</label>
-                    <div class="custom-select-wrapper">
-                        <select id="select-provider" class="form-input">
-                            <option value="deepseek_openai">DeepSeek (OpenAI 协议)</option>
-                            <option value="deepseek_anthropic">DeepSeek (Anthropic 协议)</option>
-                            <option value="claude">Anthropic Claude (官方端点)</option>
-                            <option value="openai">OpenAI 官方 (GPT-4o)</option>
-                            <option value="moonshot">Moonshot Kimi</option>
-                            <option value="ollama">本地 Ollama (11434)</option>
-                            <option value="custom">完全自定义</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Base URL 专属行 -->
-            <div class="base-url-row glass-panel-nested">
-                <div class="form-group full-width">
-                    <div class="base-url-label-row">
-                        <label for="input-base-url">
-                            <strong>接口 Base URL (用户可自由手填 / 支持中转与官方端点)</strong>
-                        </label>
-                        <div class="url-quick-pills">
-                            <span class="pill-tip">快速填入：</span>
-                            <button class="pill-url-btn" data-proto="openai" data-url="https://api.deepseek.com" data-model="deepseek-v4-flash">DeepSeek (OpenAI)</button>
-                            <button class="pill-url-btn" data-proto="anthropic" data-url="https://api.deepseek.com/anthropic" data-model="deepseek-v4-flash">DeepSeek (Anthropic)</button>
-                            <button class="pill-url-btn" data-proto="anthropic" data-url="https://api.anthropic.com" data-model="claude-3-5-sonnet-20241022">Claude 官方</button>
-                            <button class="pill-url-btn" data-proto="openai" data-url="https://api.openai.com/v1" data-model="gpt-4o">OpenAI 官方</button>
-                            <button class="pill-url-btn" data-proto="openai" data-url="http://localhost:11434/v1" data-model="qwen2.5:7b">本地 Ollama</button>
+                    <div class="toolbar-actions">
+                        <div class="segmented-control scope-segmented" id="scope-segmented" role="radiogroup" aria-label="扫描范围">
+                            <span class="seg-thumb" aria-hidden="true"></span>
+                            <button type="button" class="seg-item scope-tab active" data-scope="c_focus" role="radio" aria-checked="true">仅 C 盘</button>
+                            <button type="button" class="seg-item scope-tab" data-scope="all" role="radio" aria-checked="false">全盘</button>
                         </div>
+                        <button type="button" class="btn-subtle" id="btn-overview-memory">释放内存</button>
+                        <button type="button" class="btn-primary" id="btn-overview-scan">
+                            <span class="btn-spinner hidden" id="ov-scan-spinner" aria-hidden="true"></span>
+                            <span id="ov-scan-text">开始扫描</span>
+                        </button>
                     </div>
-                    <input type="text" id="input-base-url" class="form-input input-highlight" value="https://api.deepseek.com" placeholder="例如 https://api.deepseek.com 或 https://api.deepseek.com/anthropic">
-                </div>
-            </div>
+                </header>
 
-            <!-- AI 实时请求状态横幅 -->
-            <div class="ai-live-monitor" id="ai-live-monitor">
-                <span class="monitor-icon" id="monitor-icon">⚡</span>
-                <span class="monitor-text" id="monitor-text">当前状态：就绪。输入 API Key 后点击“测试 AI 连通性”或直接启动深度裁决。</span>
-            </div>
-
-            <!-- 核心功能：职业选择与个性化规则提示词输入 -->
-            <div class="rules-box glass-panel-nested">
-                <div class="rules-header">
-                    <div class="rules-title">
-                        <span class="sparkle-icon">✨</span>
-                        <h3>使用者职业画像 & 自定义清理铁律（最高优先级裁决权）</h3>
-                    </div>
-                    <div class="quick-tags">
-                        <span class="quick-tag-label">快捷填充职业：</span>
-                        <button class="pill-tag" data-role="通用职场办公 / 行政商务">通用职场办公</button>
-                        <button class="pill-tag" data-role="财务会计 / 法务审计">财务/法务</button>
-                        <button class="pill-tag" data-role="视频剪辑 / 自媒体博主">影视/自媒体</button>
-                        <button class="pill-tag" data-role="视觉设计 / 3D建模师">视觉设计/3D</button>
-                        <button class="pill-tag" data-role="软件研发 / 技术工程师">软件/工程师</button>
-                        <button class="pill-tag" data-role="高校学生 / 科研学者">学生/科研</button>
-                    </div>
-                </div>
-
-                <div class="rules-content-grid">
-                    <div class="form-group">
-                        <label for="input-profession">您的职业身份</label>
-                        <input type="text" id="input-profession" class="form-input" value="通用职场办公 / 电脑使用者" placeholder="输入您的真实职业（如财务会计、影视剪辑、设计师、工程师、学者等）">
+                <div class="view-content">
+                    <!-- SSE 实时扫描进度条 -->
+                    <div class="scan-progress-banner hidden" id="scan-progress-banner" role="status" aria-live="polite">
+                        <div class="scan-progress-top">
+                            <strong id="scan-progress-phase">正在扫描...</strong>
+                            <span id="scan-progress-stats">已发现 0 项 · 0.00 GB</span>
+                        </div>
+                        <div class="scan-progress-track"><span class="scan-progress-indeterminate"></span></div>
+                        <div class="scan-progress-path" id="scan-progress-path">初始化中...</div>
                     </div>
 
-                    <div class="form-group full-width">
-                        <div class="prompt-label-row">
-                            <label for="input-custom-prompt">
-                                <strong>用户自定义指令提示词 (Guardrails Prompt)</strong>
-                                <span class="label-badge badge-primary">一票否决权</span>
-                                <span class="label-tip">用自然语言明确告知：哪些必须绝对保留，哪些可以放心清理</span>
-                            </label>
-                            <div class="rule-quick-pills">
-                                <span class="pill-tip">快速预设：</span>
-                                <button type="button" class="pill-rule-btn" data-rule="请绝对保留我的核心工作文档、业务聊天通信数据与不可再生工程资产；各类应用产生的临时缓存日志、过期的安装包镜像、闲置的娱乐大游戏可以放心清理。">🛡️ 办公安全型</button>
-                                <button type="button" class="pill-rule-btn" data-rule="只要不是手写的重要业务文档或手头正在进行的工程，其他任何系统历史临时垃圾、大型闲置游戏、各类软件的中间构建与预览缓存都可以放心清空释放空间。">🚀 激进释放型</button>
-                                <button type="button" class="pill-rule-btn" data-rule="绝对不能动我的设计源文件、创作素材库与原片，渲染产生的临时暂存盘(Scratch Disk)、代理剪辑缓存与日常临时日志可以重点清理。">🎨 创作素材保护型</button>
+                    <div class="overview-hero">
+                        <div class="hero-lens">
+                            <div class="sunburst-wrap">
+                                <svg id="space-lens-svg" class="space-lens-svg" viewBox="0 0 320 320" role="img" aria-label="磁盘与内存空间分布图"></svg>
+                                <div class="lens-center">
+                                    <span class="lens-center-label" id="lens-center-label">C / D 总可用</span>
+                                    <span class="lens-center-value" id="lens-center-value">-- GB</span>
+                                    <span class="lens-center-sub" id="lens-center-sub">悬停查看明细</span>
+                                </div>
+                            </div>
+
+                            <div class="segmented-control lens-segmented" id="lens-segmented" role="tablist" aria-label="视图切换">
+                                <span class="seg-thumb" aria-hidden="true"></span>
+                                <button type="button" class="seg-item lens-tab active" data-lens="overview" role="tab" aria-selected="true">全景</button>
+                                <button type="button" class="seg-item lens-tab" data-lens="c" role="tab" aria-selected="false">C 盘</button>
+                                <button type="button" class="seg-item lens-tab" data-lens="d" role="tab" aria-selected="false">D 盘</button>
+                                <button type="button" class="seg-item lens-tab" data-lens="ram" role="tab" aria-selected="false">内存</button>
                             </div>
                         </div>
-                        <textarea id="input-custom-prompt" class="form-input textarea-prompt" rows="2" placeholder="例如：绝对保留我的工作文档、业务聊天数据与核心工程；各类应用临时垃圾、过期安装镜像、闲置的大型娱乐游戏及可再生的构建缓存可以放心清理。"></textarea>
+
+                        <div class="hero-storage">
+                            <div class="storage-row">
+                                <div class="storage-row-head">
+                                    <span class="storage-name">C 盘</span>
+                                    <span class="storage-meta" id="ov-c-meta">-- GB 可用 · --% 已用</span>
+                                </div>
+                                <div class="meter-track"><span class="meter-fill fill-c" id="ov-bar-c" style="width: 0%;"></span></div>
+                            </div>
+
+                            <div class="storage-row">
+                                <div class="storage-row-head">
+                                    <span class="storage-name">D 盘</span>
+                                    <span class="storage-meta" id="ov-d-meta">-- GB 可用 · --% 已用</span>
+                                </div>
+                                <div class="meter-track"><span class="meter-fill fill-d" id="ov-bar-d" style="width: 0%;"></span></div>
+                            </div>
+
+                            <div class="storage-row">
+                                <div class="storage-row-head">
+                                    <span class="storage-name">内存</span>
+                                    <span class="storage-meta" id="ov-ram-meta">-- GB 空闲 · --% 已用</span>
+                                </div>
+                                <div class="meter-track"><span class="meter-fill fill-ram" id="ov-bar-ram" style="width: 0%;"></span></div>
+                            </div>
+
+                            <div class="lens-legend" id="lens-legend"></div>
+                        </div>
+                    </div>
+
+                    <div class="group-section">
+                        <h2 class="group-heading">快捷操作</h2>
+                        <div class="inset-group">
+                            <button type="button" class="group-row group-row-interactive" id="tile-open-clean">
+                                <span class="row-icon icon-blue" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+                                </span>
+                                <span class="row-copy">
+                                    <span class="row-title">清理清单</span>
+                                    <span class="row-sub" id="tile-clean-sub">支持目录钻取、大文件、重复文件、残留与还原</span>
+                                </span>
+                                <span class="row-trailing">
+                                    <span class="row-value" id="tile-clean-value">尚未扫描</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                                </span>
+                            </button>
+
+                            <button type="button" class="group-row group-row-interactive" id="tile-open-copilot">
+                                <span class="row-icon icon-teal" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                                </span>
+                                <span class="row-copy">
+                                    <span class="row-title">AI 清理</span>
+                                    <span class="row-sub">按需调用本地扫描与钻取工具排查空间</span>
+                                </span>
+                                <span class="row-trailing">
+                                    <span class="row-value" id="tile-ai-value">待配置</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                                </span>
+                            </button>
+
+                            <button type="button" class="group-row group-row-interactive" id="tile-open-memory">
+                                <span class="row-icon icon-purple" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+                                </span>
+                                <span class="row-copy">
+                                    <span class="row-title">内存与进程</span>
+                                    <span class="row-sub" id="tile-ram-sub">查看占用最高的后台应用</span>
+                                </span>
+                                <span class="row-trailing">
+                                    <span class="row-value" id="tile-ram-value">-- GB 空闲</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                                </span>
+                            </button>
+
+                            <button type="button" class="group-row group-row-interactive" id="tile-open-rules">
+                                <span class="row-icon icon-blue" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2.5"/></svg>
+                                </span>
+                                <span class="row-copy">
+                                    <span class="row-title">模型与MCP配置</span>
+                                    <span class="row-sub" id="tile-role-sub">自定义规则与只读 MCP Server 接入</span>
+                                </span>
+                                <span class="row-trailing">
+                                    <span class="row-value">查看</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                                </span>
+                            </button>
+                        </div>
                     </div>
                 </div>
+            </section>
 
-                <div class="rules-footer">
-                    <button class="btn btn-secondary btn-sm" id="btn-save-config">💾 保存 AI 配置与规则</button>
-                    <span class="save-tip" id="save-status-tip"></span>
+            <!-- 视图 2：清理清单（目录清单 / 大文件 / 重复文件 / 疑似残留 / 历史与还原） -->
+            <section class="view-panel hidden" id="view-workspace" aria-label="清理清单">
+                <header class="floating-toolbar">
+                    <div class="toolbar-title">
+                        <h1 class="display-title">清理清单</h1>
+                        <p class="toolbar-sub" id="items-count">0 项已检出</p>
+                    </div>
+                    <div class="toolbar-actions">
+                        <button type="button" class="btn-subtle" id="btn-start-ai" disabled>
+                            <span class="btn-spinner hidden" id="ai-spinner" aria-hidden="true"></span>
+                            <span id="ai-btn-text">AI 裁决</span>
+                        </button>
+                        <button type="button" class="btn-primary" id="btn-start-scan">
+                            <span class="btn-spinner hidden" id="scan-spinner" aria-hidden="true"></span>
+                            <span id="scan-btn-text">开始扫描</span>
+                        </button>
+                    </div>
+                </header>
+
+                <div class="view-content">
+                    <!-- 子模块切换 -->
+                    <div class="subtab-bar">
+                        <div class="segmented-control subview-segmented" id="subview-segmented" role="tablist" aria-label="清理模块">
+                            <span class="seg-thumb" aria-hidden="true"></span>
+                            <button type="button" class="seg-item subview-tab active" data-subview="dirs" role="tab" aria-selected="true">目录清单</button>
+                            <button type="button" class="seg-item subview-tab" data-subview="large" role="tab" aria-selected="false">大文件</button>
+                            <button type="button" class="seg-item subview-tab" data-subview="duplicates" role="tab" aria-selected="false">重复文件</button>
+                            <button type="button" class="seg-item subview-tab" data-subview="orphans" role="tab" aria-selected="false">疑似残留</button>
+                            <button type="button" class="seg-item subview-tab" data-subview="history" role="tab" aria-selected="false">历史还原</button>
+                        </div>
+                    </div>
+
+                    <!-- 子面板 A：目录清单 -->
+                    <div class="subview-panel" id="subview-dirs">
+                        <div class="scan-progress-banner hidden" id="ws-progress-banner" role="status" aria-live="polite">
+                            <div class="scan-progress-top">
+                                <strong id="ws-progress-phase">正在扫描...</strong>
+                                <span id="ws-progress-stats">已发现 0 项 · 0.00 GB</span>
+                            </div>
+                            <div class="scan-progress-track"><span class="scan-progress-indeterminate"></span></div>
+                            <div class="scan-progress-path" id="ws-progress-path">初始化中...</div>
+                        </div>
+
+                        <div class="distribution-block">
+                            <div class="meter-track meter-track-lg" id="category-distribution-bar">
+                                <span class="seg-placeholder" style="width: 100%;"></span>
+                            </div>
+                            <div class="category-legend" id="category-distribution-legend">
+                                <span class="legend-hint">扫描后将按真实体积比例显示各分类分布。</span>
+                            </div>
+                        </div>
+
+                        <div class="ai-callout hidden" id="ai-summary-card">
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>
+                            </svg>
+                            <div>
+                                <strong>AI 诊断结论</strong>
+                                <p id="ai-summary-text">正在比对职业画像与自定义规则...</p>
+                            </div>
+                        </div>
+
+                        <div class="list-controls">
+                            <div class="segmented-control filter-segmented" id="filter-segmented" role="tablist" aria-label="分类筛选">
+                                <span class="seg-thumb" aria-hidden="true"></span>
+                                <button type="button" class="seg-item tab-btn active" data-filter="all" role="tab" aria-selected="true">全部</button>
+                                <button type="button" class="seg-item tab-btn" data-filter="appdata" role="tab" aria-selected="false">AppData</button>
+                                <button type="button" class="seg-item tab-btn" data-filter="user" role="tab" aria-selected="false">Users</button>
+                                <button type="button" class="seg-item tab-btn" data-filter="temp" role="tab" aria-selected="false">缓存</button>
+                                <button type="button" class="seg-item tab-btn" data-filter="recommend-delete" role="tab" aria-selected="false">建议清理</button>
+                                <button type="button" class="seg-item tab-btn" data-filter="protected" role="tab" aria-selected="false">已保护</button>
+                            </div>
+
+                            <div class="selection-bar">
+                                <label class="custom-checkbox">
+                                    <input type="checkbox" id="check-select-all">
+                                    <span class="checkmark"></span>
+                                    <span>全选</span>
+                                </label>
+                                <button type="button" class="link-action" id="btn-select-recommended">勾选推荐</button>
+                                <button type="button" class="link-action muted-link" id="btn-clear-selection">清空</button>
+                                <span class="selection-stats"><strong id="selected-count">0</strong> 项 · <strong class="val-release" id="selected-size">0.00 GB</strong></span>
+                            </div>
+                        </div>
+
+                        <div class="inset-group">
+                            <div class="empty-state" id="empty-state">
+                                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>
+                                </svg>
+                                <h3>尚未执行扫描</h3>
+                                <p>点击右上角“开始扫描”分析 C 盘（Users / AppData）与 D 盘空间占用。</p>
+                            </div>
+                            <div class="scan-items-list" id="scan-items-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- 子面板 B：单一超大文件 Top 50 -->
+                    <div class="subview-panel hidden" id="subview-large">
+                        <div class="panel-action-row">
+                            <span class="toolbar-sub" id="large-files-meta">按真实大小查找 >= 100 MB 的单文件 Top 50</span>
+                            <div class="inline-actions">
+                                <button type="button" class="btn-subtle" id="btn-scan-large-c">仅扫 C 盘</button>
+                                <button type="button" class="btn-primary" id="btn-scan-large-all">扫描大文件</button>
+                            </div>
+                        </div>
+                        <div class="inset-group" id="large-files-list">
+                            <div class="empty-state">
+                                <h3>尚未查找大文件</h3>
+                                <p>点击“扫描大文件”查找 .iso / .mp4 / .zip / .vhdx / .exe 等超大单文件。</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 子面板 C：重复文件检测（三阶段 SHA-256） -->
+                    <div class="subview-panel hidden" id="subview-duplicates">
+                        <div class="panel-action-row">
+                            <span class="toolbar-sub" id="duplicates-meta">三阶段算法：大小 → 头尾指纹 → 完整 SHA-256（>= 5 MB）</span>
+                            <div class="inline-actions">
+                                <label class="custom-checkbox">
+                                    <input type="checkbox" id="check-dup-appdata" checked>
+                                    <span class="checkmark"></span>
+                                    <span>含 AppData</span>
+                                </label>
+                                <button type="button" class="btn-subtle" id="btn-dup-select-extra" disabled>勾选多余副本</button>
+                                <button type="button" class="btn-primary" id="btn-scan-duplicates">开始查重</button>
+                            </div>
+                        </div>
+                        <div class="inset-group" id="duplicates-list">
+                            <div class="empty-state">
+                                <h3>尚未检测重复文件</h3>
+                                <p>点击“开始查重”查找 Users（含 AppData）与 D 盘中内容完全相同的副本文件。</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 子面板 D：AppData 疑似卸载残留 -->
+                    <div class="subview-panel hidden" id="subview-orphans">
+                        <div class="panel-action-row">
+                            <span class="toolbar-sub" id="orphans-meta">对比注册表已安装软件、Program Files 与运行进程（低置信度，请人工核对）</span>
+                            <button type="button" class="btn-primary" id="btn-scan-orphans">检测疑似残留</button>
+                        </div>
+                        <div class="inset-group" id="orphans-list">
+                            <div class="empty-state">
+                                <h3>尚未检测 AppData 残留</h3>
+                                <p>仅列出未匹配当前已安装程序的目录，请点击资源管理器核对后再清理。</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 子面板 E：清理历史与一键还原 -->
+                    <div class="subview-panel hidden" id="subview-history">
+                        <div class="panel-action-row">
+                            <span class="toolbar-sub" id="history-meta">隔离区占用 0.00 GB · 支持一键还原回原路径</span>
+                            <div class="inline-actions">
+                                <button type="button" class="btn-subtle" id="btn-refresh-history">刷新记录</button>
+                                <button type="button" class="btn-danger" id="btn-purge-all" disabled>清空隔离区</button>
+                            </div>
+                        </div>
+                        <div class="inset-group" id="history-list">
+                            <div class="empty-state">
+                                <h3>暂无清理记录</h3>
+                                <p>通过“移入隔离区”清理的项目会记录在这里，随时可一键还原。</p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
+            </section>
+
+            <!-- 视图 3：AI 清理（DeepSeek 风格 · 流式思考 + 多轮 Tool Calling） -->
+            <section class="view-panel copilot-view hidden" id="view-copilot" aria-label="AI 清理">
+                <header class="floating-toolbar copilot-toolbar">
+                    <div class="toolbar-title">
+                        <h1 class="display-title copilot-title">AI 清理</h1>
+                        <p class="toolbar-sub">实时展示深度思考与本机只读工具调用 · 绝不静默删除</p>
+                    </div>
+                    <div class="toolbar-actions">
+                        <button type="button" class="btn-subtle btn-new-chat" id="btn-clear-chat" title="清空当前会话并开启新对话">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 5v14"/><path d="M5 12h14"/>
+                            </svg>
+                            <span>新对话</span>
+                        </button>
+                    </div>
+                </header>
+
+                <div class="ds-chat-stage">
+                    <div class="ds-messages-scroll" id="chat-scroll-container">
+                        <!-- 空状态欢迎页 -->
+                        <div class="ds-welcome" id="chat-empty-state">
+                            <div class="ds-welcome-logo">
+                                <img src="images/sift-icon.png" alt="Sift" width="52" height="52">
+                            </div>
+                            <h2 class="ds-welcome-title">有什么可以帮你排查的？</h2>
+                            <p class="ds-welcome-sub">我会调用真实本机工具扫描磁盘、钻取大目录并展示完整思考过程，所有清理均需你亲自确认。</p>
+                            <div class="ds-welcome-grid">
+                                <button type="button" class="ds-starter-card prompt-chip" data-prompt="帮我检查 C 盘空间和 AppData 里哪些缓存大、可以安全清理，不要动我的工作工程。">
+                                    <span class="ds-starter-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+                                    </span>
+                                    <span class="ds-starter-text">
+                                        <strong>排查 C 盘 AppData 缓存</strong>
+                                        <small>定位大缓存目录，避开工作工程</small>
+                                    </span>
+                                </button>
+                                <button type="button" class="ds-starter-card prompt-chip" data-prompt="帮我找出电脑里体积最大的前 15 个单文件并分析哪些可能是安装包或过期文件。">
+                                    <span class="ds-starter-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/></svg>
+                                    </span>
+                                    <span class="ds-starter-text">
+                                        <strong>查找超大单文件</strong>
+                                        <small>Top 15 大文件与安装包分析</small>
+                                    </span>
+                                </button>
+                                <button type="button" class="ds-starter-card prompt-chip" data-prompt="检查一下有没有重复文件和 AppData 疑似卸载残留，给我一个风险分级计划。">
+                                    <span class="ds-starter-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                    </span>
+                                    <span class="ds-starter-text">
+                                        <strong>查重与残留体检</strong>
+                                        <small>SHA-256 查重 + 卸载残留分级</small>
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 消息流 -->
+                        <div class="ds-messages-inner hidden" id="chat-stream"></div>
+                    </div>
+
+                    <!-- DeepSeek 风格底部悬浮圆角输入坞 -->
+                    <div class="ds-composer-dock">
+                        <!-- 回到底部悬浮按钮（相对输入坞定位，永不遮挡输入框） -->
+                        <button type="button" class="ds-scroll-bottom hidden" id="btn-chat-scroll-bottom" title="回到底部" aria-label="回到底部">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg>
+                        </button>
+                        <form class="ds-composer-box" id="chat-form">
+                            <textarea id="chat-input" class="ds-textarea" rows="1" placeholder="描述你想排查或清理的内容，例如：C 盘快满了，帮我排查 AppData 缓存..."></textarea>
+                            <div class="ds-composer-bar">
+                                <div class="ds-composer-meta">
+                                    <span class="ds-pill ds-pill-think" title="支持推理模型时将自动实时展开思考过程">
+                                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M12 3a6 6 0 0 0-3.5 10.86c.62.45 1 1.15 1 1.91V17h5v-1.23c0-.76.38-1.46 1-1.91A6 6 0 0 0 12 3z"/>
+                                            <path d="M10 21h4"/>
+                                        </svg>
+                                        <span>深度思考</span>
+                                    </span>
+                                    <button type="button" class="ds-pill ds-pill-model" id="btn-copilot-model" title="点击前往「模型与MCP配置」切换模型">
+                                        <span class="ds-model-dot" id="copilot-model-dot"></span>
+                                        <span id="copilot-model-label">未选模型</span>
+                                    </button>
+                                </div>
+                                <div class="ds-composer-actions">
+                                    <span class="ds-hint-key">Enter 发送 · Shift+Enter 换行</span>
+                                    <button type="submit" class="ds-send-btn" id="btn-chat-send" title="发送消息" aria-label="发送消息">
+                                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M12 19V5"/>
+                                            <path d="M5 12l7-7 7 7"/>
+                                        </svg>
+                                    </button>
+                                    <button type="button" class="ds-stop-btn hidden" id="btn-chat-stop" title="停止生成" aria-label="停止生成">
+                                        <span class="ds-stop-square" aria-hidden="true"></span>
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                        <p class="ds-composer-disclaimer">AI 仅调用本机只读工具并生成计划，所有文件清理均需你亲自确认。</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 视图 4：内存 -->
+            <section class="view-panel hidden" id="view-memory" aria-label="内存">
+                <header class="floating-toolbar">
+                    <div class="toolbar-title">
+                        <h1 class="display-title">内存</h1>
+                        <p class="toolbar-sub">每 8 秒刷新物理内存负荷与后台占用</p>
+                    </div>
+                    <div class="toolbar-actions">
+                        <button type="button" class="btn-primary" id="btn-ram-optimize">释放闲置内存</button>
+                    </div>
+                </header>
+
+                <div class="view-content">
+                    <div class="memory-hero">
+                        <div class="sunburst-wrap sunburst-wrap-sm">
+                            <svg class="space-lens-svg" viewBox="0 0 240 240" aria-label="物理内存使用环">
+                                <circle class="ring-track" cx="120" cy="120" r="96" stroke-width="16" fill="none"/>
+                                <circle class="ring-value ring-ram" id="mem-ring-bar" cx="120" cy="120" r="96" stroke-width="16" stroke-linecap="round" fill="none" stroke-dasharray="603.19" stroke-dashoffset="603.19"/>
+                            </svg>
+                            <div class="lens-center">
+                                <span class="lens-center-label">内存负荷</span>
+                                <span class="lens-center-value" id="ram-percent">0%</span>
+                                <span class="lens-center-sub" id="ram-free">-- GB 空闲</span>
+                            </div>
+                        </div>
+
+                        <div class="inset-group memory-stats-group">
+                            <div class="group-row"><span class="row-title">物理总量</span><span class="row-value" id="ram-total">-- GB</span></div>
+                            <div class="group-row"><span class="row-title">已用内存</span><span class="row-value" id="ram-used">-- GB</span></div>
+                            <div class="group-row"><span class="row-title">空闲可用</span><span class="row-value val-release" id="ram-free-detail">-- GB</span></div>
+                        </div>
+                    </div>
+
+                    <div class="group-section">
+                        <h2 class="group-heading">占用排行</h2>
+                        <div class="inset-group proc-list" id="proc-list-container">
+                            <div class="group-row"><span class="row-sub">正在读取进程列表...</span></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 视图 5：模型与MCP配置 -->
+            <section class="view-panel hidden" id="view-settings" aria-label="模型与MCP配置">
+                <header class="floating-toolbar">
+                    <div class="toolbar-title">
+                        <h1 class="display-title">模型与MCP配置</h1>
+                        <p class="toolbar-sub" id="save-status-tip" role="status">自定义规则始终优先于 AI 建议</p>
+                    </div>
+                    <div class="toolbar-actions">
+                        <button type="button" class="btn-subtle" id="btn-test-ai">测试连接</button>
+                        <button type="button" class="btn-primary" id="btn-save-config">保存</button>
+                    </div>
+                </header>
+
+                <div class="view-content">
+                    <div class="group-section">
+                        <h2 class="group-heading">模型接口</h2>
+                        <div class="inset-group settings-group">
+                            <div class="form-row">
+                                <label for="select-provider">供应商模板</label>
+                                <select id="select-provider" class="form-control">
+                                    <option value="deepseek_openai">DeepSeek (OpenAI 协议)</option>
+                                    <option value="deepseek_anthropic">DeepSeek (Anthropic 协议)</option>
+                                    <option value="claude">Anthropic Claude (官方)</option>
+                                    <option value="openai">OpenAI (官方)</option>
+                                    <option value="moonshot">Moonshot Kimi</option>
+                                    <option value="ollama">本地 Ollama (11434)</option>
+                                    <option value="custom">自定义</option>
+                                </select>
+                            </div>
+
+                            <div class="form-row">
+                                <label for="select-protocol">调用协议</label>
+                                <select id="select-protocol" class="form-control">
+                                    <option value="openai">OpenAI 兼容协议</option>
+                                    <option value="anthropic">Anthropic Messages 协议</option>
+                                </select>
+                            </div>
+
+                            <div class="form-row form-row-top">
+                                <div class="label-stack">
+                                    <label for="input-api-key">API 密钥</label>
+                                    <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener" class="inline-link">申请密钥</a>
+                                </div>
+                                <div class="field-stack">
+                                    <div class="input-with-action">
+                                        <input type="password" id="input-api-key" class="form-control" autocomplete="off" spellcheck="false" placeholder="输入 sk-... 或本地免填">
+                                        <button type="button" class="input-toggle-btn" id="btn-toggle-key-view">显示</button>
+                                    </div>
+                                    <div class="key-persist-row">
+                                        <span class="key-persist-tip" id="api-key-status-text">尚未保存密钥（输入后自动保存至本机 config.json）</span>
+                                        <button type="button" class="link-action muted-link hidden" id="btn-clear-api-key">清除</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-row form-row-top">
+                                <label for="input-model">模型名称</label>
+                                <div class="control-stack">
+                                    <input type="text" id="input-model" list="model-options" class="form-control" value="deepseek-v4-flash" placeholder="选择或输入模型名">
+                                    <datalist id="model-options">
+                                        <option value="deepseek-v4-flash">DeepSeek V4 Flash</option>
+                                        <option value="deepseek-v4-pro">DeepSeek V4 Pro</option>
+                                        <option value="deepseek-chat">DeepSeek V3 Chat</option>
+                                        <option value="deepseek-reasoner">DeepSeek R1 Reasoner</option>
+                                        <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet</option>
+                                        <option value="gpt-4o">OpenAI GPT-4o</option>
+                                    </datalist>
+                                    <div class="inline-presets">
+                                        <button type="button" class="preset-link pill-mini-model active" data-model="deepseek-v4-flash">v4-flash</button>
+                                        <button type="button" class="preset-link pill-mini-model" data-model="deepseek-v4-pro">v4-pro</button>
+                                        <button type="button" class="preset-link pill-mini-model" data-model="deepseek-chat">chat</button>
+                                        <button type="button" class="preset-link pill-mini-model" data-model="deepseek-reasoner">r1</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-row form-row-top">
+                                <label for="input-base-url">Base URL</label>
+                                <div class="control-stack">
+                                    <input type="text" id="input-base-url" class="form-control" value="https://api.deepseek.com" placeholder="https://api.deepseek.com">
+                                    <div class="inline-presets">
+                                        <button type="button" class="preset-link pill-url-btn" data-proto="openai" data-url="https://api.deepseek.com" data-model="deepseek-v4-flash">DeepSeek</button>
+                                        <button type="button" class="preset-link pill-url-btn" data-proto="anthropic" data-url="https://api.deepseek.com/anthropic" data-model="deepseek-v4-flash">Anthropic 端点</button>
+                                        <button type="button" class="preset-link pill-url-btn" data-proto="anthropic" data-url="https://api.anthropic.com" data-model="claude-3-5-sonnet-20241022">Claude</button>
+                                        <button type="button" class="preset-link pill-url-btn" data-proto="openai" data-url="https://api.openai.com/v1" data-model="gpt-4o">OpenAI</button>
+                                        <button type="button" class="preset-link pill-url-btn" data-proto="openai" data-url="http://localhost:11434/v1" data-model="qwen2.5:7b">Ollama</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="ai-live-monitor" id="ai-live-monitor" role="status" aria-live="polite">
+                                <span class="monitor-dot"></span>
+                                <span id="monitor-text">就绪。填写密钥后可测试连接。</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="group-section">
+                        <h2 class="group-heading">职业与保护边界</h2>
+                        <div class="inset-group settings-group">
+                            <div class="form-row form-row-top">
+                                <label for="input-profession">职业身份</label>
+                                <div class="control-stack">
+                                    <input type="text" id="input-profession" class="form-control" value="通用职场办公 / 电脑使用者" placeholder="例如：软件研发工程师、视频剪辑师">
+                                    <div class="inline-presets">
+                                        <button type="button" class="preset-link pill-tag" data-role="通用职场办公 / 行政商务">职场办公</button>
+                                        <button type="button" class="preset-link pill-tag" data-role="财务会计 / 法务审计">财务法务</button>
+                                        <button type="button" class="preset-link pill-tag" data-role="视频剪辑 / 自媒体博主">视频剪辑</button>
+                                        <button type="button" class="preset-link pill-tag" data-role="视觉设计 / 3D建模师">视觉设计</button>
+                                        <button type="button" class="preset-link pill-tag" data-role="软件研发 / 技术工程师">软件研发</button>
+                                        <button type="button" class="preset-link pill-tag" data-role="高校学生 / 科研学者">科研学生</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-row form-row-top">
+                                <label for="input-custom-prompt">保护与清理规则</label>
+                                <div class="control-stack">
+                                    <textarea id="input-custom-prompt" class="form-control textarea-prompt" rows="3" placeholder="例如：保留工作文档与项目代码，清理临时缓存、过期安装镜像和闲置游戏。"></textarea>
+                                    <div class="inline-presets">
+                                        <button type="button" class="preset-link pill-rule-btn" data-rule="请绝对保留我的核心工作文档、业务聊天通信数据与不可再生工程资产；各类应用产生的临时缓存日志、过期的安装包镜像、闲置的娱乐大游戏可以放心清理。">办公安全型</button>
+                                        <button type="button" class="preset-link pill-rule-btn" data-rule="只要不是手写的重要业务文档或手头正在进行的工程，其他任何系统历史临时垃圾、大型闲置游戏、各类软件的中间构建与预览缓存都可以放心清空释放空间。">积极释放型</button>
+                                        <button type="button" class="preset-link pill-rule-btn" data-rule="绝对不能动我的设计源文件、创作素材库与原片，渲染产生的临时暂存盘(Scratch Disk)、代理剪辑缓存与日常临时日志可以重点清理。">创作保护型</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="group-section">
+                        <h2 class="group-heading">MCP Server（只读接入）</h2>
+                        <div class="inset-group settings-group">
+                            <div class="form-row form-row-top">
+                                <label>配置片段</label>
+                                <div class="control-stack">
+                                    <p class="row-sub">零依赖 stdio MCP Server，仅暴露 8 个只读检查与计划工具（无删除权限），可直接接入 Claude / Codex / Antigravity。</p>
+                                    <pre class="mcp-code-box" id="mcp-config-code">正在加载本机真实路径...</pre>
+                                    <div class="inline-actions">
+                                        <button type="button" class="btn-subtle" id="btn-copy-mcp">复制 JSON 配置</button>
+                                        <span class="row-sub" id="mcp-copy-tip"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 悬浮毛玻璃清理 Dock -->
+    <div class="floating-dock hidden" id="bottom-bar">
+        <div class="dock-inner">
+            <div class="dock-info">
+                <span>已选 <strong id="dock-selected-count">0</strong> 项 · 预计 <strong id="bottom-free-size">0.00 GB</strong></span>
+                <span class="safety-note">默认移入 Windows 回收站</span>
             </div>
-        </section>
+            <button type="button" class="btn-danger" id="btn-execute-clean" disabled>清理所选</button>
+        </div>
+    </div>
 
-        <!-- 第三部分：全盘扫描与 AI 裁决操作 -->
-        <section class="action-section">
-            <div class="action-bar glass-panel">
-                <div class="action-info">
-                    <h3>开始执行深度扫描与 AI 智能裁决</h3>
-                    <p>引擎将穿透 C 盘与 D 盘的高占用目录、编译中间件、单机游戏与音视频，并由大模型结合您的职业生成专属清理建议。</p>
-                </div>
-                <div class="action-buttons">
-                    <button class="btn btn-primary btn-lg" id="btn-start-scan">
-                        <span class="btn-icon-spin hidden" id="scan-spinner">🌀</span>
-                        <span id="scan-btn-text">🚀 启动全盘深度扫描</span>
-                    </button>
-                    <button class="btn btn-gradient btn-lg" id="btn-start-ai" disabled>
-                        <span class="btn-icon-spin hidden" id="ai-spinner">🧠</span>
-                        <span id="ai-btn-text">✨ 启动 AI 职业裁决分析</span>
-                    </button>
-                </div>
+    <!-- 清理确认弹窗（支持隔离区 / 回收站 / 永久删除） -->
+    <div class="modal-overlay hidden" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+        <div class="modal-sheet">
+            <div class="modal-header">
+                <h3 id="confirm-modal-title">确认清理所选项目</h3>
+                <button type="button" class="modal-close" id="btn-close-modal" aria-label="关闭">&times;</button>
             </div>
-        </section>
-
-        <!-- 第四部分：可视化审核清单与安全执行控制台 -->
-        <section class="results-section glass-panel" id="results-section">
-            <div class="results-header">
-                <div class="results-title-group">
-                    <h2>待清理内容交互审核清单</h2>
-                    <span class="items-count-badge" id="items-count">0 项已检出</span>
-                </div>
-
-                <div class="filter-tabs">
-                    <button class="tab-btn active" data-filter="all">全部内容</button>
-                    <button class="tab-btn" data-filter="recommend-delete">🎯 建议清理</button>
-                    <button class="tab-btn" data-filter="protected">🛡️ 规则保护</button>
-                    <button class="tab-btn" data-filter="game">🎮 游戏娱乐</button>
-                    <button class="tab-btn" data-filter="dev">💻 编译与开发</button>
-                    <button class="tab-btn" data-filter="media">🎬 影音录像</button>
-                </div>
-            </div>
-
-            <!-- AI 总体分析结论卡片 -->
-            <div class="ai-summary-card glass-panel-nested hidden" id="ai-summary-card">
-                <div class="ai-avatar">🤖</div>
-                <div class="ai-summary-content">
-                    <h4>AI 职业优化诊断报告</h4>
-                    <p id="ai-summary-text">AI 正在深度思考中...</p>
-                </div>
-            </div>
-
-            <!-- 批量操作与统计条 -->
-            <div class="selection-bar">
-                <div class="selection-controls">
-                    <label class="custom-checkbox">
-                        <input type="checkbox" id="check-select-all">
-                        <span class="checkmark"></span>
-                        <span class="checkbox-label">全选</span>
+            <div class="modal-body">
+                <p>即将处理 <strong id="modal-item-count">0</strong> 项，预计释放 <strong class="val-release" id="modal-item-size">0.00 GB</strong>。</p>
+                <div class="clean-mode-options" role="radiogroup" aria-label="清理方式">
+                    <label class="mode-option">
+                        <input type="radio" name="clean-mode" value="recycle" checked>
+                        <span><strong>移入 Windows 回收站（默认）</strong><small>可在系统回收站中直接查看与恢复</small></span>
                     </label>
-                    <button class="btn-link" id="btn-select-recommended">⚡ 仅勾选 AI 推荐清理项</button>
-                    <button class="btn-link" id="btn-clear-selection">清空选择</button>
+                    <label class="mode-option">
+                        <input type="radio" name="clean-mode" value="quarantine">
+                        <span><strong>移入 Sift 隔离区</strong><small>同盘秒移，可在「历史还原」一键还原回原路径</small></span>
+                    </label>
+                    <label class="mode-option mode-danger">
+                        <input type="radio" name="clean-mode" value="permanent">
+                        <span><strong>永久删除</strong><small>直接释放硬盘空间，无法撤销</small></span>
+                    </label>
                 </div>
-
-                <div class="selection-stats">
-                    <span>已选 <strong id="selected-count" class="text-highlight">0</strong> 项</span>
-                    <span class="divider">|</span>
-                    <span>预计释放空间：<strong id="selected-size" class="text-highlight-green">0.00 GB</strong></span>
-                </div>
+                <div class="modal-paths-scroll" id="modal-paths-preview"></div>
             </div>
-
-            <!-- 清单列表容器 -->
-            <div class="items-list-container">
-                <div class="empty-state" id="empty-state">
-                    <div class="empty-icon">🔍</div>
-                    <h3>尚未执行扫描</h3>
-                    <p>点击上方【🚀 启动全盘深度扫描】即可一键检出 C/D 盘所有冗余高占用内容</p>
-                </div>
-
-                <div class="scan-items-list" id="scan-items-list">
-                    <!-- 动态渲染每一个文件项 -->
-                </div>
-            </div>
-
-            <!-- 底部悬浮操作控制条 -->
-            <div class="bottom-action-bar glass-panel" id="bottom-bar">
-                <div class="bottom-info">
-                    <span>已就绪，已勾选待清理项总计释放：<strong id="bottom-free-size">0.00 GB</strong></span>
-                    <span class="safety-tag">🛡️ 安全防误删机制守护中</span>
-                </div>
-                <button class="btn btn-danger btn-lg" id="btn-execute-clean" disabled>
-                    🗑️ 立即执行安全清理
-                </button>
-            </div>
-        </section>
-
-        <!-- 清理确认弹窗 Modal -->
-        <div class="modal-overlay hidden" id="confirm-modal">
-            <div class="modal-card glass-panel">
-                <div class="modal-header">
-                    <h3>⚠️ 物理清理确认</h3>
-                    <button class="modal-close" id="btn-close-modal">&times;</button>
-                </div>
-                <div class="modal-body">
-                    <p class="modal-warning">您即将对选中的 <strong id="modal-item-count">0</strong> 个目录/文件执行永久清理操作，释放预计 <strong id="modal-item-size" class="text-highlight-green">0.00 GB</strong> 空间。</p>
-                    <div class="modal-paths-scroll" id="modal-paths-preview">
-                        <!-- 待删除路径预览 -->
-                    </div>
-                    <p class="modal-confirm-hint">请再次核对清单，点击“确认清理”后将直接释放对应硬盘空间。</p>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn btn-secondary" id="btn-cancel-modal">取消</button>
-                    <button class="btn btn-danger" id="btn-confirm-delete">确认清理并释放</button>
-                </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-subtle" id="btn-cancel-modal">取消</button>
+                <button type="button" class="btn-danger" id="btn-confirm-delete">确认执行</button>
             </div>
         </div>
+    </div>
 
-        <!-- 结果战报弹窗 Modal -->
-        <div class="modal-overlay hidden" id="result-modal">
-            <div class="modal-card glass-panel modal-success">
-                <div class="modal-header">
-                    <h3>🎉 空间清理圆满完成！</h3>
-                    <button class="modal-close" id="btn-close-result-modal">&times;</button>
-                </div>
-                <div class="modal-body">
-                    <div class="success-banner">
-                        <div class="trophy-icon">🏆</div>
-                        <h2 id="result-summary-title">已成功释放巨大空间</h2>
+    <!-- 目录钻取 Sheet -->
+    <div class="modal-overlay hidden" id="inspect-modal" role="dialog" aria-modal="true" aria-labelledby="inspect-modal-title">
+        <div class="modal-sheet modal-sheet-wide">
+            <div class="modal-header">
+                <h3 id="inspect-modal-title">目录钻取</h3>
+                <button type="button" class="modal-close" id="btn-close-inspect" aria-label="关闭">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="inspect-toolbar">
+                    <div class="inspect-breadcrumb" id="inspect-breadcrumb"></div>
+                    <div class="inline-actions">
+                        <button type="button" class="btn-subtle btn-xs" id="btn-inspect-up" disabled>返回上一级</button>
+                        <button type="button" class="btn-subtle btn-xs" id="btn-inspect-reveal">打开位置</button>
                     </div>
-                    <div class="result-details" id="result-log-content">
-                        <!-- 动态日志 -->
-                    </div>
                 </div>
-                <div class="modal-footer">
-                    <button class="btn btn-primary" id="btn-finish-result">完成并返回看板</button>
-                </div>
+                <div class="inspect-meta" id="inspect-meta">正在读取真实子目录...</div>
+                <div class="inspect-list" id="inspect-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 清理结果弹窗 -->
+    <div class="modal-overlay hidden" id="result-modal" role="dialog" aria-modal="true" aria-labelledby="result-modal-title">
+        <div class="modal-sheet">
+            <div class="modal-header">
+                <h3 id="result-modal-title">操作完成</h3>
+                <button type="button" class="modal-close" id="btn-close-result-modal" aria-label="关闭">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="result-summary-title">已完成所选项目的处理操作。</p>
+                <div class="result-details" id="result-log-content"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-primary" id="btn-finish-result">完成</button>
             </div>
         </div>
     </div>

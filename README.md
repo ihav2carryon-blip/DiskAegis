@@ -1,206 +1,176 @@
-# DiskAegis (神盾智盘)
+# Sift (DiskAegis) — AI Disk & Memory Governance
 
-DiskAegis 是一款基于大语言模型（LLM）语义感知与系统底层轻量分析引擎构建的智能化磁盘空间与运行内存治理桌面应用。项目原生支持 OpenAI 与 Anthropic 双协议规范，能够深度适配 DeepSeek、Claude、GPT 系列模型及各类兼容中转服务。
+**中文** | [English](README.en.md)
 
----
+**Sift**（原名 *DiskAegis / 神盾智盘*）是一款聚焦 **Windows 本地真实数据治理** 的智能化磁盘空间与运行内存桌面应用。基于 **Electron + Node.js 原生并发扫描引擎 + 双协议 LLM Tool Calling + 只读 MCP Server** 构建，告别模拟数据与硬编码黑盒删除，提供媲美原生桌面软件的双主题流体体验、DeepSeek 风格实时思考对话以及可恢复的安全清理机制。
 
-## 项目背景
-
-在日常数字化办公、软件工程、数字艺术创作与科研工作中，系统磁盘（尤其是 Windows C 盘与工作盘）常常面临以下痛点：
-
-1. **传统清理工具规则僵化**  
-   现有的系统自带清理或常见清理软件多基于硬编码规则，仅能清理系统临时文件或浏览器缓存，无法识别现代专业软件产生的大量高阶冗余（如包管理器缓存、大型依赖产物、版本控制留存、工程中间构建物、废弃虚拟环境等）。
-
-2. **缺乏行业与使用场景认知**  
-   不同职业对资产的重要性定义截然不同。对于软件工程师，废弃工程中的构建缓存与中间包属于可清理资产；而对于财务、法务或科研人员，相关文档、数据模型与凭证哪怕属于临时生成也具备极高保护等级。传统工具无法区分使用者的职业背景，容易出现“无用的不敢删，有用的被误删”的困境。
-
-3. **自然语言交互与自定义规则缺失**  
-   用户往往有明确的个性化边界（例如“保留某特定软件的所有数据”、“某个工程目录下的构建产物可以删除”），传统工具无法理解用户的自然语言意图。
-
-4. **物理内存（RAM）常驻占用过高**  
-   多任务并行下，后台闲置应用常驻工作集过大，导致系统响应迟滞，缺乏快捷的安全压缩与释放手段。
-
-基于上述痛点，**DiskAegis** 结合了底层轻量级原生扫描能力与大语言模型的语义裁决能力，引入职业画像自适应与自然语言安全防护铁律（Guardrails），让磁盘与内存治理兼具深度释放力与数据安全性。
+> 当前版本：**v1.5.0**（在保持 Electron + Node.js 稳定运行的前提下，完成了扫描内核重写、Apple 风格双主题重塑、DeepSeek 式流式 AI 清理副驾、安全回收站/隔离区与只读 MCP Server 落地）。
 
 ---
 
-## 核心功能
+## 核心特性
 
-### 1. 语义感知与资产裁决中枢
-- **双标准协议原生支持**：
-  - OpenAI 兼容协议：适配 DeepSeek 官方端点、OpenAI 官方、各类第三方 OneAPI/NewAPI 聚合网关及本地私有化模型（如 Ollama）。
-  - Anthropic Messages 协议：适配 Anthropic 官方及兼容端点。
-- **自定义 Base URL**：用户可自由配置与修改目标服务的 API 端点地址，无需修改任何源码。
-- **思考模式（Thinking Block）兼容**：针对新一代具备推理链（Reasoning）的模型，提供结构化答案过滤提取机制，避免格式解析异常。
+### 1. 高速真实扫描引擎（零模拟数据）
+- **原生并发遍历**：以 Node.js `fs.promises.readdir({ withFileTypes: true })` 并发批次引擎替代旧版 PowerShell 循环脚本，跳过符号链接/Junction 与自身隔离区，彻底移除所有模拟数据和本地伪兜底裁决。
+- **重点穿透 C 盘**：深度扫描 `C:\Users\<user>`、`AppData\Local`、`AppData\Roaming`、`AppData\LocalLow`、主流浏览器缓存、厂商容器目录（JetBrains / NVIDIA / AMD / Intel / Google / Microsoft / Adobe / Tencent 等）二级下钻、下载目录与工作区构建产物。
+- **双模式与 SSE 实时进度**：支持 **仅 C 盘 / 全盘** 快速切换，通过 SSE 实时推送当前扫描路径、已发现项数与耗时，支持任意大目录 **二级钻取**。
 
-### 2. 职业画像与场景自适应
-- 系统内置通用办公、财务法务、影视剪辑、视觉设计、软件开发与学术科研等主流数字化职业画像。
-- 结合所选职业特性，大模型动态调整判定倾向，精准识别各类特定软件的缓存、媒体临时工程与环境构建废弃物。
+### 2. DeepSeek 风格「AI 清理」副驾（流式思考 + Tool Calling）
+- **双协议原生支持**：无缝适配 **OpenAI 兼容协议**（DeepSeek、OpenAI、Moonshot、Ollama、聚合中转）与 **Anthropic Messages 协议**（Claude）。
+- **实时展示深度思考**：完整解析并流式推送模型的 `reasoning_content` / `thinking` 字段，提供可折叠 **「已深度思考（用时 Xs）」** 栏（生成中自动展开并实时计时）。
+- **工具调用轨迹透明可见**：AI 可按需多轮调用 `scan_storage`、`inspect_directory`、`find_large_files`、`find_duplicates`、`find_orphan_appdata`、`create_cleanup_plan` 与 `propose_selection`，每步工具耗时与参数均可展开核查。
+- **防 XSS Markdown 排版 & 人工确认闭环**：支持标题、粗体、列表、引用、代码块一键复制与表格渲染；AI **绝不直接删除文件**，仅将候选路径推送至「清理清单」等待你亲自勾选确认。
+- **可中断与快捷键**：支持生成中一键停止（`AbortController`）、`Enter` 发送 / `Shift+Enter` 换行、一键复制与重新生成。
 
-### 3. 最高优先级自然语言防护铁律（Guardrails）
-- 支持用户使用自然语言直接输入删除意图与保护边界。
-- 具备一票否决权：内置正则动态意图提取器与大模型双重校验机制，用户明确指示保护的项目绝对锁定，严禁列入清理计划。
+### 3. 三种安全清理模式与可恢复日志
+- **移入 Windows 系统回收站（默认）**：调用系统回收站 API，误删可在系统回收站恢复。
+- **移入 Sift 同盘隔离区**：同盘毫秒级移动至 `.sift-quarantine`，写入 `data/cleanup_history.json` Manifest，支持在「历史还原」中 **一键精确还原** 或批量清空。
+- **永久删除**：显式二次确认后执行；核心系统目录、盘符根目录与符号链接受底层 [safety.js](safety.js) 强硬拦截保护。
 
-### 4. 磁盘容量实时透视与靶向深度扫描
-- 毫秒级探测 Windows 物理磁盘总容量、已用空间与可用空间。
-- 基于轻量级原生脚本实现靶向穿透扫描，数秒内检出数十至上百 GB 的可释放大体积候选资产。
+### 4. 进阶存储体检工具集
+- **单一超大文件 Top 50**：按真实体积快速定位 `>= 100 MB` 的 `.iso` / `.mp4` / `.zip` / `.vhdx` / `.exe` 等大文件（支持仅扫 C 盘 / 全盘）。
+- **三阶段 SHA-256 重复文件检测**：`文件大小 → 头尾指纹 → 完整 SHA-256` 精准查重，**默认包含 `AppData`**（可取消勾选），一键勾选多余副本并标注建议保留项。
+- **AppData 疑似卸载残留**：比对 Windows 注册表已安装软件、`Program Files` 与运行进程，提示低置信度孤儿目录并支持钻取/打开资源管理器人工核对。
 
-### 5. 运行内存监控与工作集一键压缩
-- 实时获取物理内存负荷率与空闲量。
-- 动态列举系统内存占用最高的 TOP 8 进程。
-- 调用底层进程工作集收缩接口，一键安全回收闲置常驻内存。
+### 5. 零依赖只读 MCP Server
+- 内置符合 JSON-RPC 2.0 stdio 规范的 [mcp_server.js](mcp_server.js)（`npm run mcp`）。
+- 仅暴露 **8 个只读检查与计划工具**（**零删除权限**），在应用的 **「模型与MCP配置」** 页面可直接一键复制适配本机真实路径的 JSON 配置，接入 Claude Desktop、Codex 或 Antigravity。
 
-### 6. 交互式安全审核与零误删机制
-- 全维度信息呈现：文件路径、体积、修改时间、推荐状态与判定依据。
-- 支持全选、反选、仅选推荐项等快捷操作。
-- 核心系统关键目录（如系统根目录、Windows 系统文件夹等）具备底层写保护白名单机制。
-- 执行前弹窗二次人工确认，物理删除后自动复测磁盘容量并生成释放报告。
+### 6. Apple 风格双主题与原生桌面细节
+- 浅色 / 深色双主题自适配，无边框一体化标题栏（`titleBarStyle: 'hidden'` + `titleBarOverlay`），同步自定义 **Sift** 多尺寸圆角窗口与 Windows 任务栏图标（`sift.ico`）。
+- 物理弹簧 Segmented Control、半透明磨砂侧边栏与工具栏、DaisyDisk 风格交互式 SVG 空间透镜、Inset Grouped 分组列表，并完整适配 `prefers-reduced-motion` / `prefers-reduced-transparency` / `prefers-contrast`。
+- **物理内存监控与释放**：每 8 秒刷新内存负荷与 TOP 占用进程，支持一键安全收缩闲置工作集。
 
 ---
 
 ## 系统要求
 
-- 操作系统：Windows 10 / Windows 11 (64位)
-- 运行环境：Node.js 18.0.0 或更高版本
-- 网络环境：需访问配置的 AI 接口端点（如配置本地模型则无需公网连接）
+- **操作系统**：Windows 10 / Windows 11（64 位）
+- **运行环境**：Node.js 18+（推荐 Node.js 22 LTS）
+- **AI 接口**：任意 OpenAI 兼容或 Anthropic 协议端点（或本地 Ollama 免密钥）
 
 ---
 
 ## 快速开始
 
-### 1. 克隆代码仓库
+### 1. 克隆仓库并安装依赖
 
 ```bash
 git clone https://github.com/ihav2carryon-blip/DiskAegis.git
 cd DiskAegis
-```
-
-### 2. 安装项目依赖
-
-```bash
 npm install
 ```
 
-### 3. 运行应用程序
+### 2. 启动应用
 
-项目提供了多种运行方式，可根据实际需求选择：
-
-#### 方式 A：Windows 双击运行（推荐）
-- 双击根目录下的 `启动应用.bat`：自动校验环境并以桌面客户端形式启动。
-- 双击根目录下的 `静默启动.vbs`：无控制台黑框直接拉起应用。
-
-#### 方式 B：Electron 桌面窗口运行
 ```bash
+# 桌面客户端模式（推荐，隐藏控制台黑框）
 npm run electron
-```
 
-#### 方式 C：本地 Web 服务模式
-```bash
+# 或仅启动本地 Web 服务（访问 http://localhost:3928）
 npm start
+
+# 或独立运行只读 MCP Server（stdio 模式）
+npm run mcp
 ```
-启动后在浏览器中访问：`http://localhost:3928`
+
+Windows 下也可直接双击根目录的 `启动应用.bat` 或 `静默启动.vbs`。
+
+### 3. 配置模型与密钥
+
+1. 打开左侧 **「模型与MCP配置」**。
+2. 选择供应商模板（DeepSeek / Claude / OpenAI / Moonshot / Ollama / 自定义）与调用协议。
+3. 填入你的 API Key：**密钥会实时自动原子保存至本机 `config.json`**（已被 `.gitignore` 忽略，重启自动保留；界面仅显示 `已保存至本机`，点击「显示」才通过本机回环接口核对）。
+4. 填写你的职业画像与最高优先级保护规则，点击「测试连接」验证连通性。
 
 ---
 
-## 使用指南
+## 常用模型配置参考
 
-### 第一步：配置 AI 接口
-1. 打开应用程序，在界面顶部的“AI 模型与接口配置”区域：
-   - 选择接口调用协议（OpenAI 兼容协议 或 Anthropic 协议）。
-   - 填写 Base URL（提供常用快捷选项，亦可完全手动输入）。
-   - 填入对应的 API Key（支持快捷跳转申请页面）。
-   - 输入或选择目标模型名称（如 `deepseek-v4-flash`、`deepseek-chat` 等）。
-2. 点击“保存配置”，配置将实时生效并保存在本地 `config.json` 中。
-
-### 第二步：设定职业画像与自定义防护提示词
-1. 在“职业画像与自定义提示词”区域，选择契合你当前电脑用途的职业角色。
-2. 在自定义提示词输入框中输入你的自然语言指令，例如：
-   ```text
-   绝对不要碰微信文件、工作文档和Steam游戏；各类开发包缓存、中间构建物和过期安装包可以放心删除。
-   ```
-3. 系统将即时持久化该规则，并在后续扫描中赋予该规则最高仲裁权。
-
-### 第三步：运行内存一键优化
-1. 在“运行内存 (RAM) 监控”看板中查看当前物理内存负荷与 TOP 内存占用进程。
-2. 点击“一键内存极速优化”按钮，系统将自动触发闲置工作集回收，瞬间降低系统负载。
-
-### 第四步：磁盘扫描与 AI 语义裁决
-1. 点击“开始全盘智能扫描分析”按钮。
-2. 系统底层扫描引擎将迅速对磁盘进行靶向探查，随后调用配置的大模型对每一个候选资产进行背景结合研判。
-3. 界面上方的 AI 实时监听器将直观展示当前请求端点、协议格式与处理耗时。
-
-### 第五步：人工复核与安全清理
-1. 扫描完成后，在结果列表中审阅各项资产的详细信息与 AI 判定理由。
-2. 可通过筛选栏快速查看“建议清理”或“重点保护”项目，自由调整勾选状态。
-3. 确认无误后点击“执行安全清理”，在二次确认弹窗中核对拟删除项目总数与预估释放体积，确认后物理执行。
-4. 清理完成后系统将复测磁盘最新容量并生成清理成效摘要。
+| 供应商 / 类型 | 协议 | Base URL | 推荐模型 |
+| :--- | :--- | :--- | :--- |
+| DeepSeek 官方 | OpenAI 兼容 | `https://api.deepseek.com` | `deepseek-v4-flash`, `deepseek-v4-pro`, `deepseek-reasoner` |
+| DeepSeek 官方 | Anthropic 协议 | `https://api.deepseek.com/anthropic` | `deepseek-v4-flash`, `deepseek-v4-pro` |
+| OpenAI 官方 | OpenAI 兼容 | `https://api.openai.com/v1` | `gpt-4o`, `gpt-4o-mini` |
+| Anthropic Claude | Anthropic 协议 | `https://api.anthropic.com` | `claude-3-5-sonnet-20241022` |
+| Moonshot Kimi | OpenAI 兼容 | `https://api.moonshot.cn/v1` | `moonshot-v1-8k` |
+| 本地 Ollama | OpenAI 兼容 | `http://localhost:11434/v1` | `qwen2.5:7b` |
 
 ---
 
-## 打包为独立桌面程序 (.exe)
+## MCP Server 接入示例
 
-如需将本项目构建为无依赖的 Windows 独立桌面发行包：
+在 **「模型与MCP配置」** 页直接复制本机真实路径配置，或参考：
+
+```json
+{
+  "mcpServers": {
+    "sift-storage": {
+      "command": "node",
+      "args": ["<你的项目绝对路径>/mcp_server.js"]
+    }
+  }
+}
+```
+
+暴露的 8 个只读/计划工具：`get_disk_status`、`get_ram_status`、`scan_storage`、`inspect_directory`、`find_large_files`、`find_duplicates`、`find_orphan_appdata`、`create_cleanup_plan`。
+
+---
+
+## 打包为 Windows 发行版
 
 ```bash
-npm run pack
+# 构建免安装绿色压缩包（自动备份/剥离本地 config.json，防止泄露密钥）
+npm run pack:release
+
+# 或使用 Inno Setup 生成 Setup.exe 安装包
+npm run pack:setup
 ```
 
-打包完成后，生成的可执行文件及配套环境将输出至 `dist/DiskAegis-win32-x64/` 目录下，直接分发该目录即可在未安装 Node.js 的电脑上运行。
-
 ---
 
-## 常用模型接口配置参考
-
-| 供应商 / 类型 | 协议类型 | 接口 Base URL | 推荐模型名称 |
-| :--- | :--- | :--- | :--- |
-| DeepSeek 官方 | OpenAI 兼容协议 | `https://api.deepseek.com` | `deepseek-v4-flash`, `deepseek-chat` |
-| DeepSeek 官方 | Anthropic 协议 | `https://api.deepseek.com/anthropic` | `deepseek-v4-flash`, `deepseek-v4-pro` |
-| OpenAI 官方 | OpenAI 兼容协议 | `https://api.openai.com/v1` | `gpt-4o`, `gpt-4o-mini` |
-| Anthropic Claude | Anthropic 协议 | `https://api.anthropic.com` | `claude-3-5-sonnet-20241022` |
-| 本地 Ollama 私有化 | OpenAI 兼容协议 | `http://localhost:11434/v1` | `qwen2.5:7b`, `llama3.1` |
-| 第三方 API 中转站 | 视中转站支持而定 | `https://your-custom-proxy.com/v1` | 根据中转站模型列表填写 |
-
----
-
-## 项目结构说明
+## 项目结构
 
 ```text
 DiskAegis/
-├── 启动应用.bat             # Windows 快速启动脚本
-├── 静默启动.vbs             # Windows 后台无黑框启动脚本
-├── main.js                  # Electron 桌面窗口主进程
-├── server.js                # Express 后端核心服务 (系统指标采集、扫描调度、规则裁决)
-├── ai_client.js             # 双协议统一 AI 通讯客户端
-├── scan_engine.ps1          # 底层高性能靶向磁盘探查脚本
-├── config.json              # 本地私密配置文件 (已被 .gitignore 保护)
-├── config.example.json      # 公开示例配置文件模板
-├── package.json             # 项目元数据与构建脚本定义
-├── .gitignore               # 版本管理排除规则 (包含隐私隔离)
-├── LICENSE                  # 开源许可证文件
-├── README.md                # 完整项目技术与使用文档
-└── public/                  # 客户端前端资源
-    ├── index.html           # 客户端单页界面结构
-    ├── css/
-    │   └── style.css        # 视觉样式规范
-    └── js/
-        └── app.js           # 前端数据交互与视图渲染逻辑
+├── main.js                  # Electron 主进程（无边框标题栏、主题同步、任务栏图标、隐藏后端控制台）
+├── preload.js               # 安全 IPC 桥接（contextBridge）
+├── server.js                # Express 核心服务（SSE 扫描、流式 AI 清理、配置原子存储、安全清理接口）
+├── scanner.js               # 高速并发原生磁盘扫描引擎（Users / AppData / 钻取 / 大文件 Top 50）
+├── analyzer.js              # 三阶段 SHA-256 重复文件检测与注册表 AppData 残留分析
+├── cleaner.js               # 回收站（默认）/ 同盘隔离区 / 永久删除与 Manifest 还原日志
+├── safety.js                # 统一路径规范化与核心目录/符号链接安全拦截守卫
+├── tools.js                 # 共享只读工具层（AI 清理与 MCP Server 共用）
+├── mcp_server.js            # 零依赖 stdio JSON-RPC 2.0 只读 MCP Server
+├── agent.js                 # 多轮 Tool Calling AI 清理编排（实时推送思考过程与工具轨迹）
+├── ai_client.js             # 双协议统一 AI 客户端（含 SSE 流式 reasoning_content / thinking 解析）
+├── public/
+│   ├── index.html           # 桌面应用主界面
+│   ├── css/style.css        # Apple 流体材质双主题与 DeepSeek 风格对话样式
+│   ├── js/app.js            # 状态管理、流式 Markdown 渲染、弹簧交互与图表逻辑
+│   └── images/              # Sift Logo 与多尺寸 Windows ICO/PNG 图标
+├── config.example.json      # 脱敏配置模板
+├── build_release.ps1        # 自动剥离敏感密钥的 Windows 打包脚本
+├── installer.iss            # Inno Setup 安装包配置
+└── diskaegis-v2/            # V2（Tauri 2 + Rust + React/TS）演进预留模板目录
 ```
 
 ---
 
-## 安全与隐私规范
+## 安全与隐私承诺
 
-1. **密钥本地私有化**  
-   用户的 API Key 仅保存在本地的 `config.json` 文件中，所有对外网络请求均由本机直接与用户配置的 Base URL 通信，不存在任何第三方中间转发服务器，杜绝数据泄露风险。
-2. **源码仓库隔离**  
-   工程自带完备的 `.gitignore` 规则，`config.json` 与本地构建产物已被严格排除在版本控制之外，推送至公开代码仓库时不会泄露任何个人凭证。
-3. **关键系统防护**  
-   系统内置了对 Windows 系统核心路径（如 `Windows`、`Program Files`、驱动根目录等）的强力白名单防护，防止破坏系统稳定性。
-4. **决策审核权归属用户**  
-   AI 的裁决仅作为辅助建议，未经验证确认的项目绝不会被静默移除，保障用户数据的绝对掌控权。
+- **本地直连**：所有扫描、查重、哈希计算与清理均在本机完成；API Key 仅以原子写入方式存储在本地 `config.json`，请求由本机直连你配置的模型端点。
+- **仓库隔离**：`.gitignore` 已严格排除 `config.json`、`data/`、`.sift-quarantine/`、`temp_scan.json` 与 `dist/`。
+- **接口脱敏**：`GET /api/config` 不返回顶层明文密钥；`/api/config/reveal-key` 仅响应本机回环地址按需查看。
+- **只读 AI 边界**：MCP Server 与 AI 清理副驾均不包含直接删除工具，最终执行权始终归用户所有。
 
 ---
 
+## 演进路线
+
+- **V1.5（当前）**：Electron + Node.js 原生并发真实扫描、DeepSeek 式流式思考对话、可恢复安全清理、零依赖只读 MCP Server。
+- **V2（规划中）**：基于 `diskaegis-v2/` 逐步演进至 **Tauri 2 + Rust Core + React/TypeScript**，引入独立 Asset KB 与 Policy Engine（详见本地迁移规划）。
+
 ## 许可证
 
-本项目遵循 [MIT 许可证](LICENSE) 开源。
+本项目遵循 [MIT License](LICENSE) 开源。

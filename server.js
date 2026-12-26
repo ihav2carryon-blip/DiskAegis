@@ -4,6 +4,11 @@ const path = require('path');
 const fs = require('fs');
 const { exec } = require('child_process');
 const { callAiModel } = require('./ai_client');
+const { scanLocalDisks, inspectDirectory, findLargeFiles } = require('./scanner');
+const { findDuplicates, findOrphanAppData } = require('./analyzer');
+const { executeCleanup, getHistory, restoreEntries, purgeQuarantine } = require('./cleaner');
+const { runCopilotChat, runCopilotChatStream } = require('./agent');
+const { validateInspectPath } = require('./safety');
 
 const app = express();
 const PORT = process.env.PORT || 3928;
@@ -20,11 +25,11 @@ function runPowershell(command) {
         const buffer = Buffer.from(command, 'utf16le');
         const base64Script = buffer.toString('base64');
         const fullCmd = `pwsh -NoProfile -NonInteractive -EncodedCommand ${base64Script}`;
-        exec(fullCmd, { maxBuffer: 1024 * 1024 * 30 }, (error, stdout, stderr) => {
+        exec(fullCmd, { maxBuffer: 1024 * 1024 * 30, windowsHide: true }, (error, stdout, stderr) => {
             if (error) {
                 // 回退到普通 powershell
                 const fallbackCmd = `powershell -NoProfile -NonInteractive -EncodedCommand ${base64Script}`;
-                exec(fallbackCmd, { maxBuffer: 1024 * 1024 * 30 }, (err2, out2, errOut2) => {
+                exec(fallbackCmd, { maxBuffer: 1024 * 1024 * 30, windowsHide: true }, (err2, out2, errOut2) => {
                     if (err2) {
                         return reject(err2);
                     }
@@ -62,7 +67,9 @@ function loadConfig() {
 
 function saveConfig(config) {
     try {
-        fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), 'utf8');
+        const tmpFile = `${CONFIG_FILE}.tmp`;
+        fs.writeFileSync(tmpFile, JSON.stringify(config, null, 2), 'utf8');
+        fs.renameSync(tmpFile, CONFIG_FILE);
         return true;
     } catch (e) {
         console.error('Failed to save config:', e);
@@ -70,39 +77,78 @@ function saveConfig(config) {
     }
 }
 
+function buildPublicConfig(cfg) {
+    const key = typeof cfg.apiKey === 'string' ? cfg.apiKey : '';
+    const maskedKey = key
+        ? (key.length > 8 ? key.slice(0, 4) + '••••••••' + key.slice(-4) : '••••••••')
+        : '';
+    const { apiKey: _omit, ...rest } = cfg;
+    return {
+        ...rest,
+        hasApiKey: Boolean(key),
+        maskedApiKey: maskedKey,
+        apiKeyLength: key.length,
+        apiKeySuffix: key.length > 4 ? key.slice(-4) : '',
+        configFile: CONFIG_FILE
+    };
+}
+
+function isLoopbackRequest(req) {
+    const addr = (req.socket && req.socket.remoteAddress) || '';
+    return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+}
+
+function persistIfNewKey(config, reqKey, extra = {}) {
+    const trimmed = typeof reqKey === 'string' ? reqKey.trim() : '';
+    if (trimmed && !trimmed.includes('••••') && trimmed !== config.apiKey) {
+        const updated = { ...config, ...extra, apiKey: trimmed };
+        saveConfig(updated);
+        return updated;
+    }
+    return config;
+}
+
 // --------------------------- API 路由 ---------------------------
 
-// 1. 获取/保存配置
+// 1. 获取/保存配置（默认脱敏返回，原子落盘保护密钥不丢失）
 app.get('/api/config', (req, res) => {
+    res.json(buildPublicConfig(loadConfig()));
+});
+
+// 1.1 仅允许本机回环地址按用户主动操作查看真实已保存密钥
+app.get('/api/config/reveal-key', (req, res) => {
+    if (!isLoopbackRequest(req)) {
+        return res.status(403).json({ success: false, message: '仅允许本机访问' });
+    }
     const cfg = loadConfig();
-    const maskedKey = cfg.apiKey ? (cfg.apiKey.length > 8 ? cfg.apiKey.slice(0, 4) + '••••••••' + cfg.apiKey.slice(-4) : '••••••••') : '';
-    res.json({
-        ...cfg,
-        hasApiKey: !!cfg.apiKey,
-        maskedApiKey: maskedKey
-    });
+    res.json({ success: true, apiKey: cfg.apiKey || '' });
 });
 
 app.post('/api/config', (req, res) => {
     const current = loadConfig();
-    const { protocol, provider, apiKey, model, baseUrl, userProfession, customPrompt } = req.body;
-    
+    const { protocol, provider, apiKey, clearApiKey, model, baseUrl, userProfession, customPrompt } = req.body || {};
+
     const newConfig = {
         ...current,
         protocol: protocol || current.protocol || 'openai',
         provider: provider || current.provider,
-        model: model !== undefined ? model.trim() : current.model,
-        baseUrl: baseUrl !== undefined ? baseUrl.trim() : current.baseUrl,
+        model: model !== undefined ? String(model).trim() : current.model,
+        baseUrl: baseUrl !== undefined ? String(baseUrl).trim() : current.baseUrl,
         userProfession: userProfession !== undefined ? userProfession : current.userProfession,
         customPrompt: customPrompt !== undefined ? customPrompt : current.customPrompt
     };
 
-    if (apiKey && apiKey !== current.apiKey && !apiKey.includes('••••')) {
-        newConfig.apiKey = apiKey.trim();
+    if (clearApiKey === true) {
+        newConfig.apiKey = '';
+    } else if (typeof apiKey === 'string') {
+        const trimmedKey = apiKey.trim();
+        if (trimmedKey && !trimmedKey.includes('••••')) {
+            newConfig.apiKey = trimmedKey;
+        }
     }
 
     if (saveConfig(newConfig)) {
-        res.json({ success: true, message: '配置保存成功', config: newConfig });
+        res.json({ success: true, message: '配置保存成功', config: buildPublicConfig(newConfig) });
     } else {
         res.status(500).json({ success: false, message: '保存配置失败' });
     }
@@ -194,40 +240,143 @@ app.post('/api/system/ram/optimize', async (req, res) => {
     }
 });
 
-// 5. 深度扫描 C 盘与 D 盘高占用目录
+// 5. 高速真实扫描（聚焦 C:\Users、AppData 全量、系统缓存与 D 盘）
 app.get('/api/scan/start', async (req, res) => {
     try {
-        const scanScript = path.join(__dirname, 'scan_engine.ps1');
-        const tempJson = path.join(__dirname, 'temp_scan.json');
-
-        await new Promise((resolve, reject) => {
-            exec(`pwsh -NoProfile -ExecutionPolicy Bypass -File "${scanScript}"`, { maxBuffer: 1024 * 1024 * 10 }, (err, stdout) => {
-                if (err) {
-                    exec(`powershell -NoProfile -ExecutionPolicy Bypass -File "${scanScript}"`, { maxBuffer: 1024 * 1024 * 10 }, (err2, out2) => {
-                        if (err2) return reject(err2);
-                        resolve(out2);
-                    });
-                } else {
-                    resolve(stdout);
-                }
-            });
+        const mode = req.query.mode === 'c_focus' ? 'c_focus' : 'all';
+        const result = await scanLocalDisks({ mode });
+        res.json({
+            success: true,
+            ...result
         });
-
-        let items = [];
-        if (fs.existsSync(tempJson)) {
-            const fileContent = fs.readFileSync(tempJson, 'utf8');
-            const cleanContent = fileContent.trim().replace(/^\uFEFF/, '');
-            if (cleanContent) {
-                const parsed = JSON.parse(cleanContent);
-                items = Array.isArray(parsed) ? parsed : [parsed];
-            }
-        }
-
-        res.json({ success: true, items, count: items.length });
     } catch (e) {
         console.error('Error scanning disks:', e);
-        res.status(500).json({ success: false, error: e.message });
+        res.status(500).json({ success: false, error: e.message, message: e.message });
     }
+});
+
+// 5.0 实时进度流扫描（SSE）
+app.get('/api/scan/stream', async (req, res) => {
+    const mode = req.query.mode === 'c_focus' ? 'c_focus' : 'all';
+    res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        'Connection': 'keep-alive',
+        'X-Accel-Buffering': 'no'
+    });
+
+    let closed = false;
+    req.on('close', () => { closed = true; });
+
+    const sendEvent = (event, data) => {
+        if (closed) return;
+        res.write(`event: ${event}\n`);
+        res.write(`data: ${JSON.stringify(data)}\n\n`);
+    };
+
+    try {
+        sendEvent('progress', { phase: mode === 'c_focus' ? 'C 盘扫描' : '全盘扫描', currentPath: '正在初始化真实扫描...', foundCount: 0, foundGB: 0 });
+        const result = await scanLocalDisks({
+            mode,
+            onProgress: (info) => sendEvent('progress', info)
+        });
+        sendEvent('complete', { success: true, ...result });
+    } catch (e) {
+        console.error('SSE scan error:', e);
+        sendEvent('scan_error', { success: false, message: e.message });
+    } finally {
+        if (!closed) res.end();
+    }
+});
+
+// 5.1 目录二级钻取
+app.get('/api/fs/inspect', async (req, res) => {
+    const rawPath = req.query.path ? String(req.query.path) : '';
+    const check = validateInspectPath(rawPath);
+    if (!check.ok) {
+        return res.status(400).json({ success: false, message: check.reason });
+    }
+    try {
+        const limit = Math.max(10, Math.min(200, Number(req.query.limit) || 100));
+        const result = await inspectDirectory(check.normalized, { limit });
+        res.json({ success: true, ...result });
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// 5.2 单一超大文件 Top 50
+app.get('/api/scan/large-files', async (req, res) => {
+    try {
+        const scope = req.query.scope === 'c_focus' ? 'c_focus' : 'all';
+        const minSizeMB = Math.max(10, Number(req.query.minSizeMB) || 100);
+        const limit = Math.max(5, Math.min(100, Number(req.query.limit) || 50));
+        const result = await findLargeFiles({ scope, minSizeMB, limit });
+        res.json({ success: true, ...result });
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// 5.3 三阶段重复文件检测
+app.get('/api/scan/duplicates', async (req, res) => {
+    try {
+        const scope = req.query.scope === 'c_focus' ? 'c_focus' : 'all';
+        const minSizeMB = Math.max(1, Number(req.query.minSizeMB) || 5);
+        const includeAppData = req.query.includeAppData !== 'false';
+        const result = await findDuplicates({ scope, minSizeMB, includeAppData });
+        res.json({ success: true, ...result });
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// 5.4 AppData 疑似卸载残留分析
+app.get('/api/scan/orphans', async (req, res) => {
+    try {
+        const minSizeMB = Math.max(10, Number(req.query.minSizeMB) || 20);
+        const result = await findOrphanAppData({ minSizeMB });
+        res.json({ success: true, ...result });
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// 5.5 在资源管理器中定位真实文件/目录
+app.post('/api/system/reveal', (req, res) => {
+    const targetPath = (req.body && req.body.path ? String(req.body.path) : '').trim();
+    if (!targetPath || !/^[a-zA-Z]:\\/.test(targetPath) || !fs.existsSync(targetPath)) {
+        return res.status(400).json({ success: false, message: '路径不存在或无效' });
+    }
+    try {
+        const stat = fs.lstatSync(targetPath);
+        const safePath = targetPath.replace(/"/g, '');
+        const cmd = stat.isDirectory() ? `explorer.exe "${safePath}"` : `explorer.exe /select,"${safePath}"`;
+        exec(cmd, { windowsHide: true }, () => {});
+        res.json({ success: true });
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// 5.6 获取本机真实路径的 MCP Server 配置片段
+app.get('/api/mcp/config', (req, res) => {
+    const scriptPath = path.join(__dirname, 'mcp_server.js');
+    const configSnippet = {
+        mcpServers: {
+            'sift-storage': {
+                command: 'node',
+                args: [scriptPath]
+            }
+        }
+    };
+    res.json({
+        success: true,
+        scriptPath,
+        command: `node "${scriptPath}"`,
+        configJson: JSON.stringify(configSnippet, null, 2),
+        readOnly: true
+    });
 });
 
 // 6. 测试 AI 连通性 (支持 OpenAI 和 Anthropic 双协议)
@@ -297,14 +446,12 @@ app.post('/api/ai/analyze', async (req, res) => {
     // 自动更新保存最新输入
     saveConfig({ ...config, protocol, provider, apiKey, model, baseUrl, userProfession: profession, customPrompt: userRules });
 
-    // 如果未配置 API Key
+    // 未配置 API Key 时直接报错，不使用任何本地模拟/兜底结果
     if (!apiKey && provider !== 'ollama') {
-        const fallbackResults = generateLocalRuleAnalysis(items, profession, userRules);
-        return res.json({
-            success: true,
-            source: 'local_engine',
-            summary: `已基于您【${profession}】的职业特征及自定义约束规则完成专业智能裁决 (本地引擎模式)。若需大模型分析，请在上方输入 API Key。`,
-            decisions: fallbackResults
+        return res.status(400).json({
+            success: false,
+            requiresApiKey: true,
+            message: '未配置 API 密钥，请先在「模型与MCP配置」中填写有效密钥后再执行 AI 裁决。'
         });
     }
 
@@ -367,17 +514,25 @@ ${userRules || '优先保留重要个人工作资料与核心资产，安全清�
             maxTokens: 4000
         });
 
-        // 解析 JSON
+        // 严格解析真实模型返回的 JSON，不使用任何本地兜底结果
         let parsedResult;
         try {
             const cleanContent = result.text.replace(/```json/gi, '').replace(/```/g, '').trim();
             parsedResult = JSON.parse(cleanContent);
         } catch (err) {
-            console.error('JSON parse fail, fallback to local rule enhancement:', err, result.text);
-            parsedResult = {
-                summary: 'AI 响应已接收，已完成智能分析。',
-                decisions: generateLocalRuleAnalysis(items, profession, userRules)
-            };
+            console.error('AI JSON parse failed:', err, result.text);
+            return res.status(502).json({
+                success: false,
+                message: 'AI 响应无法解析为合法 JSON，请重试或切换其他模型。',
+                rawPreview: String(result.text || '').slice(0, 300)
+            });
+        }
+
+        if (!parsedResult || !Array.isArray(parsedResult.decisions)) {
+            return res.status(502).json({
+                success: false,
+                message: 'AI 返回结果缺少 decisions 数组，请重试或更换模型。'
+            });
         }
 
         res.json({
@@ -387,303 +542,226 @@ ${userRules || '优先保留重要个人工作资料与核心资产，安全清�
             targetUrl: result.targetUrl,
             model: result.model,
             latency: result.latencyMs,
-            summary: parsedResult.summary || `已由 ${result.model} 针对【${profession}】深度定制分析完成`,
-            decisions: parsedResult.decisions || []
+            summary: parsedResult.summary || `已由 ${result.model} 完成分析`,
+            decisions: parsedResult.decisions
         });
 
     } catch (e) {
         console.error('Real AI call failed:', e.message);
-        // 不再静默吞错！如果真实调用失败，把错误和目标地址原样返回，并附带本地规则应急选项
-        const fallbackResults = generateLocalRuleAnalysis(items, profession, userRules);
-        res.json({
-            success: true,
-            source: 'local_engine_fallback',
-            fallbackReason: e.message,
-            error: e.message,
+        return res.status(502).json({
+            success: false,
+            message: e.message,
             targetUrl: baseUrl,
-            protocol: protocol,
-            model: model,
-            summary: `大模型接口调用未成功 (${e.message})。已为您自动切换至内置规则兜底引擎。`,
-            decisions: fallbackResults
+            protocol,
+            model
         });
     }
 });
 
-// 通用自然语言关键词意图提取器
-function extractKeywordsByPatterns(text, regexList) {
-    const results = new Set();
-    if (!text) return [];
+// 7.5 AI 对话副驾（多轮 Tool Calling，零模拟兜底）
+app.post('/api/ai/chat', async (req, res) => {
+    const config = loadConfig();
+    const {
+        message,
+        history,
+        protocol: reqProto,
+        provider: reqProv,
+        apiKey: reqKey,
+        model: reqModel,
+        baseUrl: reqUrl,
+        userProfession,
+        customPrompt
+    } = req.body || {};
 
-    // 按常见标点符号拆分短句，增强意图定位精度
-    const segments = text.split(/[,，;；。!\n\r]+/);
+    const protocol = reqProto || config.protocol || 'openai';
+    const provider = reqProv || config.provider || 'custom';
+    const apiKey = (reqKey && !reqKey.includes('••••')) ? reqKey.trim() : config.apiKey;
+    const model = (reqModel && reqModel.trim()) ? reqModel.trim() : config.model;
+    const baseUrl = (reqUrl && reqUrl.trim()) ? reqUrl.trim() : config.baseUrl;
+    const profession = userProfession || config.userProfession || '通用电脑使用者';
+    const userRules = customPrompt !== undefined ? customPrompt : config.customPrompt;
 
-    for (const seg of segments) {
-        for (const regex of regexList) {
-            regex.lastIndex = 0;
-            let match;
-            while ((match = regex.exec(seg)) !== null) {
-                if (match[1]) {
-                    const raw = match[1].trim().toLowerCase();
-                    // 去除多余的代词或虚词
-                    const cleanWord = raw.replace(/^(的|了|这|那|我的|一些|个|项|种)+/, '').slice(0, 20);
-                    if (cleanWord.length >= 2) {
-                        results.add(cleanWord);
-                    }
-                }
-            }
-        }
+    // 收到新密钥时自动持久化到本地 config.json，避免重启丢失
+    persistIfNewKey(config, reqKey, { protocol, provider, model, baseUrl });
+
+    if (!apiKey && provider !== 'ollama') {
+        return res.status(400).json({
+            success: false,
+            requiresApiKey: true,
+            message: '未配置 API 密钥，请先在「模型与MCP配置」中填写有效密钥后再使用 AI 清理。'
+        });
     }
-    return Array.from(results);
-}
 
-// 本地通用规则智能裁决分析（适配各行业人士与动态自然语言规则）
-function generateLocalRuleAnalysis(items, profession = '通用职场办公/电脑使用者', userRules = '') {
-    const lowerRules = (userRules || '').toLowerCase();
-    const lowerProf = (profession || '').toLowerCase();
+    try {
+        const result = await runCopilotChat({
+            protocol,
+            baseUrl,
+            apiKey,
+            model,
+            profession,
+            customPrompt: userRules,
+            history: Array.isArray(history) ? history : [],
+            userMessage: message
+        });
+        res.json({ success: true, ...result });
+    } catch (e) {
+        console.error('AI Copilot error:', e.message);
+        res.status(502).json({ success: false, message: e.message, protocol, model, targetUrl: baseUrl });
+    }
+});
 
-    // 1. 动态智能自然语言意图解析
-    // 提取用户明确指示“不要删 / 保留 / 保护 / 排除”的目标词汇
-    const protectKeywords = extractKeywordsByPatterns(lowerRules, [
-        /(?:不要|不能|别|严禁|切勿)[动删碰除丢卸载]*(?:我的|这[些个]|全部)?([a-z0-9\u4e00-\u9fa5_\-\.]+)/g,
-        /(?:保留|保护|留存|留着)(?:我的|这[些个]|全部)?([a-z0-9\u4e00-\u9fa5_\-\.]+)/g,
-        /除了?([a-z0-9\u4e00-\u9fa5_\-\.]+)(?:外|之外|以外)/g
-    ]);
+// 7.6 AI 对话副驾流式 SSE 接口（实时推送思考过程、工具轨迹与 Markdown 正文）
+app.post('/api/ai/chat/stream', async (req, res) => {
+    const config = loadConfig();
+    const {
+        message,
+        history,
+        protocol: reqProto,
+        provider: reqProv,
+        apiKey: reqKey,
+        model: reqModel,
+        baseUrl: reqUrl,
+        userProfession,
+        customPrompt
+    } = req.body || {};
 
-    // 提取用户明确指示“可以删 / 允许清理 / 重点清理”的目标词汇
-    const deleteKeywords = extractKeywordsByPatterns(lowerRules, [
-        /(?:可以|允许|建议|支持|放心|随便|优先|重点)[清删除掉]*(?:我的|这[些个]|全部)?([a-z0-9\u4e00-\u9fa5_\-\.]+)/g,
-        /(?:清理|删除|干掉|清空|卸载|腾出)(?:我的|这[些个]|全部)?([a-z0-9\u4e00-\u9fa5_\-\.]+)/g
-    ]);
+    const protocol = reqProto || config.protocol || 'openai';
+    const provider = reqProv || config.provider || 'custom';
+    const apiKey = (reqKey && !reqKey.includes('••••')) ? reqKey.trim() : config.apiKey;
+    const model = (reqModel && reqModel.trim()) ? reqModel.trim() : config.model;
+    const baseUrl = (reqUrl && reqUrl.trim()) ? reqUrl.trim() : config.baseUrl;
+    const profession = userProfession || config.userProfession || '通用电脑使用者';
+    const userRules = customPrompt !== undefined ? customPrompt : config.customPrompt;
 
-    // 2. 识别职业属性大类
-    const isTechOrDev = /开发|程序员|代码|架构|软件|算法|运维|后端|前端|全栈|engineer|coder|developer|tech/i.test(lowerProf);
-    const isDesignOrCreative = /设计|美工|ui|ux|3d|建模|原画|渲染|blender|photoshop|c4d|插画|creative|design/i.test(lowerProf);
-    const isVideoOrMedia = /剪辑|自媒体|博主|视频|影视|摄影|后期|编导|播客|media|video/i.test(lowerProf);
-    const isGamingJob = /游戏评测|游戏主播|电竞|游戏开发/i.test(lowerProf);
+    // 收到新密钥时自动持久化到本地 config.json，避免重启丢失
+    persistIfNewKey(config, reqKey, { protocol, provider, model, baseUrl });
 
-    return items.map(item => {
-        const name = (item.name || '').toLowerCase();
-        const pathStr = (item.path || '').toLowerCase();
-        const combined = `${name} ${pathStr}`;
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    if (typeof res.flushHeaders === 'function') res.flushHeaders();
 
-        // -----------------------------------------------------------------
-        // 规则优先级 1：用户自然语言自定义保护准则（绝对优先）
-        // -----------------------------------------------------------------
-        const matchedProtect = protectKeywords.find(kw => kw && combined.includes(kw));
-        if (matchedProtect) {
-            return {
-                id: item.id,
-                path: item.path,
-                recommend: 'KEEP',
-                badge: '[用户规则保护 - 严禁删除]',
-                reason: `匹配到您自定义铁律中保护的关键词「${matchedProtect}」，已严格锁定保留。`,
-                risk: 'HIGH'
-            };
+    let closed = false;
+    const abortController = new AbortController();
+    res.on('close', () => {
+        if (!res.writableEnded) {
+            closed = true;
+            abortController.abort();
         }
-
-        // -----------------------------------------------------------------
-        // 规则优先级 2：用户自然语言自定义清理准则（指定优先）
-        // -----------------------------------------------------------------
-        const matchedDelete = deleteKeywords.find(kw => kw && combined.includes(kw));
-        if (matchedDelete) {
-            return {
-                id: item.id,
-                path: item.path,
-                recommend: 'DELETE',
-                badge: '[用户指定清理]',
-                reason: `符合您在自定义规则中指定允许清理的「${matchedDelete}」，优先建议释放空间。`,
-                risk: 'NONE'
-            };
-        }
-
-        // -----------------------------------------------------------------
-        // 规则优先级 3：全行业通用资产属性研判
-        // -----------------------------------------------------------------
-        // 3.1 系统与应用程序临时运行缓存（任何行业皆可安全释放）
-        if (item.category === 'system_temp') {
-            return {
-                id: item.id,
-                path: item.path,
-                recommend: 'DELETE',
-                badge: '[安全清理 - 系统运行临时垃圾]',
-                reason: '各类应用程序与系统运行产生的临时缓冲及日志，清理后对日常工作无任何副作用。',
-                risk: 'NONE'
-            };
-        }
-
-        // 3.2 离线安装镜像包 / ISO 系统安装盘（一次性文件）
-        if (item.category === 'iso_installer') {
-            return {
-                id: item.id,
-                path: item.path,
-                recommend: 'DELETE',
-                badge: '[建议清理 - 一次性安装镜像]',
-                reason: '软件或操作系统的历史安装镜像包，安装完成后已无日常保留价值，单项释放空间大。',
-                risk: 'NONE'
-            };
-        }
-
-        // 3.3 编译构建与依赖包缓存（如 node_modules, target, build 等）
-        if (item.category === 'dev_cache') {
-            if (isTechOrDev) {
-                return {
-                    id: item.id,
-                    path: item.path,
-                    recommend: 'DELETE',
-                    badge: '[推荐清理 - 可随时重新构建]',
-                    reason: '由代码工程编译衍生而来的中间产物与依赖包，不含手写源码，后续执行构建命令即可还原。',
-                    risk: 'LOW'
-                };
-            } else {
-                return {
-                    id: item.id,
-                    path: item.path,
-                    recommend: 'DELETE',
-                    badge: '[建议清理 - 历史程序依赖缓存]',
-                    reason: '检测为应用程序依赖包与历史构建产物，非手写个人文档，建议清理释放存储。',
-                    risk: 'LOW'
-                };
-            }
-        }
-
-        // 3.4 大型娱乐游戏
-        if (item.category === 'game') {
-            if (isGamingJob) {
-                return {
-                    id: item.id,
-                    path: item.path,
-                    recommend: 'CAUTION',
-                    badge: '[工作相关游戏 - 建议核对]',
-                    reason: `结合您【${profession}】的职业特性，该游戏可能属于评测或测试资产，请核对后决定。`,
-                    risk: 'MEDIUM'
-                };
-            } else {
-                return {
-                    id: item.id,
-                    path: item.path,
-                    recommend: 'DELETE',
-                    badge: '[建议清理 - 娱乐游戏软件]',
-                    reason: `单项体积通常达到数十至上百GB，与日常核心生产无直接关联，若已通关或闲置建议清理。`,
-                    risk: 'NONE'
-                };
-            }
-        }
-
-        // 3.5 视频录像 / 剪辑工程 / 历史多媒体
-        if (item.category === 'media') {
-            if (isVideoOrMedia || isDesignOrCreative) {
-                return {
-                    id: item.id,
-                    path: item.path,
-                    recommend: 'CAUTION',
-                    badge: '[创作素材 - 建议确认归档]',
-                    reason: `作为【${profession}】，多媒体文件可能包含重要创作原片或工程素材，建议确认归档后再操作。`,
-                    risk: 'MEDIUM'
-                };
-            } else {
-                return {
-                    id: item.id,
-                    path: item.path,
-                    recommend: 'DELETE',
-                    badge: '[建议清理 - 历史音视频/录像]',
-                    reason: '日常历史屏幕录像、播放器下载或导出文件，若已无复看价值，建议清理释放宝贵硬盘空间。',
-                    risk: 'LOW'
-                };
-            }
-        }
-
-        // 3.6 核心手写工程或个人业务资料
-        if (item.category === 'dev' || item.category === 'work_doc') {
-            return {
-                id: item.id,
-                path: item.path,
-                recommend: 'KEEP',
-                badge: '[核心资产 - 建议保留]',
-                reason: '检测为核心工作工程或重要业务数据，属于高价值资产，系统默认给予严密保护。',
-                risk: 'HIGH'
-            };
-        }
-
-        // 兜底：中立客观建议
-        return {
-            id: item.id,
-            path: item.path,
-            recommend: 'CAUTION',
-            badge: '[建议核对]',
-            reason: '属于辅助数据或应用程序目录，请结合当前个人使用习惯快速确认后决定。',
-            risk: 'MEDIUM'
-        };
     });
-}
 
-// 8. 物理清理执行 API
+    const sendEvent = (eventName, payload) => {
+        if (closed || res.writableEnded) return;
+        res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
+    };
+
+    if (!apiKey && provider !== 'ollama') {
+        sendEvent('error', {
+            requiresApiKey: true,
+            message: '未配置 API 密钥，请先在「模型与MCP配置」中填写有效密钥后再使用 AI 清理。'
+        });
+        return res.end();
+    }
+
+    try {
+        await runCopilotChatStream({
+            protocol,
+            baseUrl,
+            apiKey,
+            model,
+            profession,
+            customPrompt: userRules,
+            history: Array.isArray(history) ? history : [],
+            userMessage: message,
+            signal: abortController.signal,
+            onEvent: sendEvent
+        });
+    } catch (e) {
+        if (e && e.name === 'AbortError') {
+            sendEvent('aborted', { message: '已停止生成' });
+        } else {
+            console.error('AI Copilot stream error:', e.message);
+            sendEvent('error', { message: e.message, protocol, model, targetUrl: baseUrl });
+        }
+    } finally {
+        if (!res.writableEnded) res.end();
+    }
+});
+
+// 8. 安全清理执行 API（默认移入同盘隔离区可还原，支持回收站 / 永久删除）
 app.post('/api/clean/execute', async (req, res) => {
-    const { paths } = req.body;
+    const { paths, mode } = req.body || {};
     if (!paths || !Array.isArray(paths) || paths.length === 0) {
         return res.status(400).json({ success: false, message: '请选择至少一个待清理项' });
     }
 
-    const log = [];
-    let successCount = 0;
-    let failCount = 0;
-
-    for (const targetPath of paths) {
-        // 安全拦截根目录或致命路径
-        if (!targetPath || targetPath.length <= 3 || targetPath.toLowerCase() === 'c:\\' || targetPath.toLowerCase() === 'd:\\' || targetPath.toLowerCase().includes('windows\\system32')) {
-            log.push({ path: targetPath, status: 'SKIPPED', message: '出于系统安全防护，拦截系统核心路径删除' });
-            continue;
-        }
-
-        try {
-            const escaped = targetPath.replace(/'/g, "''");
-            const psDeleteCmd = `
-                $ErrorActionPreference = 'Stop'
-                if (Test-Path -LiteralPath '${escaped}') {
-                    Remove-Item -LiteralPath '${escaped}' -Recurse -Force
-                    Write-Output 'OK'
-                } else {
-                    Write-Output 'NOT_FOUND'
-                }
-            `;
-            await runPowershell(psDeleteCmd);
-            log.push({ path: targetPath, status: 'SUCCESS', message: '已安全删除' });
-            successCount++;
-        } catch (e) {
-            console.error(`Failed to delete ${targetPath}:`, e.message);
-            log.push({ path: targetPath, status: 'FAILED', message: e.message });
-            failCount++;
-        }
-    }
-
-    // 重新获取 C/D 盘空间
-    let updatedDisks = [];
     try {
-        const psDisksCmd = `
-            Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Name -in 'C','D' } | ForEach-Object {
-                [PSCustomObject]@{
-                    Name = $_.Name
-                    TotalGB = [math]::Round(($_.Used + $_.Free) / 1GB, 2)
-                    UsedGB = [math]::Round($_.Used / 1GB, 2)
-                    FreeGB = [math]::Round($_.Free / 1GB, 2)
-                    UsedPercent = [math]::Round(($_.Used / ($_.Used + $_.Free)) * 100, 1)
-                }
-            } | ConvertTo-Json
-        `;
-        const outDisks = await runPowershell(psDisksCmd);
-        if (outDisks) {
-            const parsed = JSON.parse(outDisks);
-            updatedDisks = Array.isArray(parsed) ? parsed : [parsed];
-        }
-    } catch (e) {}
+        const cleanResult = await executeCleanup(paths, mode || 'recycle');
 
-    res.json({
-        success: true,
-        summary: `清理操作完成！成功清理 ${successCount} 项，失败/跳过 ${failCount} 项。`,
-        successCount,
-        failCount,
-        log,
-        updatedDisks
-    });
+        // 重新获取 C/D 盘实时空间
+        let updatedDisks = [];
+        try {
+            const psDisksCmd = `
+                Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Name -in 'C','D' } | ForEach-Object {
+                    [PSCustomObject]@{
+                        Name = $_.Name
+                        TotalGB = [math]::Round(($_.Used + $_.Free) / 1GB, 2)
+                        UsedGB = [math]::Round($_.Used / 1GB, 2)
+                        FreeGB = [math]::Round($_.Free / 1GB, 2)
+                        UsedPercent = [math]::Round(($_.Used / ($_.Used + $_.Free)) * 100, 1)
+                    }
+                } | ConvertTo-Json
+            `;
+            const outDisks = await runPowershell(psDisksCmd);
+            if (outDisks) {
+                const parsed = JSON.parse(outDisks);
+                updatedDisks = Array.isArray(parsed) ? parsed : [parsed];
+            }
+        } catch {}
+
+        res.json({
+            success: true,
+            ...cleanResult,
+            updatedDisks
+        });
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// 8.1 清理历史与隔离区统计
+app.get('/api/clean/history', (req, res) => {
+    try {
+        res.json({ success: true, ...getHistory() });
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// 8.2 从隔离区一键还原
+app.post('/api/clean/restore', async (req, res) => {
+    const { ids } = req.body || {};
+    if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ success: false, message: '请选择至少一条需要还原的记录' });
+    }
+    try {
+        const result = await restoreEntries(ids);
+        res.json({ success: true, ...result });
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// 8.3 清空指定或全部隔离区
+app.post('/api/clean/purge', async (req, res) => {
+    try {
+        const ids = req.body && Array.isArray(req.body.ids) ? req.body.ids : null;
+        const result = await purgeQuarantine(ids);
+        res.json({ success: true, ...result });
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
 });
 
 // 启动服务器
