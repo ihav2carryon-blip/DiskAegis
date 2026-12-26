@@ -8,6 +8,32 @@
 
 ---
 
+## 界面预览
+
+### 总览（浅色 / 深色双主题）
+
+| 浅色模式（macOS Light） | 深色模式（Graphite Dark） |
+| :---: | :---: |
+| ![Sift 总览浅色](docs/screenshots/1_overview_light.png) | ![Sift 总览深色](docs/screenshots/2_overview_dark.png) |
+
+### 真实扫描与清理清单
+
+![Sift 清理清单](docs/screenshots/3_cleanup_list.png)
+
+### DeepSeek 风格「AI 清理」（流式思考 + 只读工具调用）
+
+| 浅色模式 | 深色模式 |
+| :---: | :---: |
+| ![AI 清理浅色](docs/screenshots/4_ai_clean_light.png) | ![AI 清理深色](docs/screenshots/5_ai_clean_dark.png) |
+
+### 模型与 MCP 配置（密钥本机自动保存 + 只读 MCP Server）
+
+| 模型接口与保护规则 | MCP Server（只读接入） |
+| :---: | :---: |
+| ![模型与MCP配置](docs/screenshots/6_model_mcp_config.png) | ![MCP Server 配置](docs/screenshots/7_mcp_server_dark.png) |
+
+---
+
 ## 核心特性
 
 ### 1. 高速真实扫描引擎（零模拟数据）

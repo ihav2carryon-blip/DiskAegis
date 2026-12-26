@@ -8,6 +8,32 @@
 
 ---
 
+## Screenshots
+
+### Overview (Light / Dark Themes)
+
+| Light Mode | Dark Mode |
+| :---: | :---: |
+| ![Sift Overview Light](docs/screenshots/1_overview_light.png) | ![Sift Overview Dark](docs/screenshots/2_overview_dark.png) |
+
+### Real-Data Scan & Cleanup List
+
+![Sift Cleanup List](docs/screenshots/3_cleanup_list.png)
+
+### DeepSeek-Style "AI Clean" Copilot
+
+| Light Mode | Dark Mode |
+| :---: | :---: |
+| ![AI Clean Light](docs/screenshots/4_ai_clean_light.png) | ![AI Clean Dark](docs/screenshots/5_ai_clean_dark.png) |
+
+### Model & MCP Configuration
+
+| Provider & Local Key Storage | Read-Only MCP Server |
+| :---: | :---: |
+| ![Model & MCP Config](docs/screenshots/6_model_mcp_config.png) | ![MCP Server Config](docs/screenshots/7_mcp_server_dark.png) |
+
+---
+
 ## Key Features
 
 ### 1. Fast Real-Data Scanner (Zero Mock Data)
